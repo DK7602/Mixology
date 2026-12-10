@@ -1456,3 +1456,7 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   / 11 c); PLAN.md "Beta 41"): installer run 45063604245 (#52, "Beta 41", 0.41.0; Mixology and Masterology
   unchanged): GREEN (20:21 UTC). Voxology Build & Test for 025d7c7: Windows (tests + pluginval) green;
   ASan + UBSan green (20:52). Told the user.
+- Beta 42 (2026-12-10, the user's go): Voxology 0.78.0 (aa60956), Saturation's Drive bends 10 dB lower so it bites on a
+  vocal at a normal recording level; older projects keep the older scale (Voxology's RESUME-HERE has the details).
+  Installer run 48567904300 (#53, "Beta 42", 0.42.0; Mixology and Masterology unchanged): GREEN. Voxology Build & Test
+  48567893351 for aa60956 still running when the installers were done.
