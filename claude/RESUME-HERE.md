@@ -1462,4 +1462,4 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   48567893351 for aa60956: Windows (tests + pluginval) and ASan + UBSan green. Told the user.
 - Beta 43 (2026-12-11): Voxology 0.78.1 (81aa812), Reverb's Type as a 2 x 2 grid (it ran under the Decay knob).
   Installer run 48719597063 (#54, "Beta 43", 0.43.0; Mixology and Masterology unchanged): GREEN. Voxology Build & Test
-  48719598553 running when the installers were done.
+  48719598553 for 81aa812: Windows (tests + pluginval) and ASan + UBSan green.
