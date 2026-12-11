@@ -1465,4 +1465,6 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   48719598553 for 81aa812: Windows (tests + pluginval) and ASan + UBSan green.
 - Beta 44 (2026-12-11, the user's go): Voxology 0.79.0 (339e5b4), Throw catches line ends with only a breath between
   lines (Voxology's RESUME-HERE). Installer run 48831505978 (#55, "Beta 44", 0.44.0): Windows installer GREEN (artifact
-  16550540546); Mixology (macOS) cancelled (GitHub: no macOS runner acquired, capacity), failed jobs re-run.
+  16550540546); Mixology (macOS) was cancelled (GitHub: no macOS runner acquired, capacity); the re-run of the failed
+  jobs passed: whole run GREEN, macOS installer artifact 16554310182. Voxology Build & Test 48831498225 for 339e5b4:
+  Windows and ASan + UBSan green.
