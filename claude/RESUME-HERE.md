@@ -1463,3 +1463,6 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
 - Beta 43 (2026-12-11): Voxology 0.78.1 (81aa812), Reverb's Type as a 2 x 2 grid (it ran under the Decay knob).
   Installer run 48719597063 (#54, "Beta 43", 0.43.0; Mixology and Masterology unchanged): GREEN. Voxology Build & Test
   48719598553 for 81aa812: Windows (tests + pluginval) and ASan + UBSan green.
+- Beta 44 (2026-12-11, the user's go): Voxology 0.79.0 (339e5b4), Throw catches line ends with only a breath between
+  lines (Voxology's RESUME-HERE). Installer run 48831505978 (#55, "Beta 44", 0.44.0): Windows installer GREEN (artifact
+  16550540546); Mixology (macOS) cancelled (GitHub: no macOS runner acquired, capacity), failed jobs re-run.
