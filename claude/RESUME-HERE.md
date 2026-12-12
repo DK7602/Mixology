@@ -1468,3 +1468,8 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   16550540546); Mixology (macOS) was cancelled (GitHub: no macOS runner acquired, capacity); the re-run of the failed
   jobs passed: whole run GREEN, macOS installer artifact 16554310182. Voxology Build & Test 48831498225 for 339e5b4:
   Windows and ASan + UBSan green.
+- v0.42.1 (2026-12-12, user's screenshot: "there needs to be minimize option for the big info box i cant read the
+  edits"): Auto Mix / Balance / Polish / Vocal Pocket's FIX THIS FIRST (plan.first, tools.js) folds to one line
+  (HIDE / SHOW; folded by itself when there are several points; firstFolded kept while Mixology is open): "Recorded
+  too hot: 'A', 'B'... Lower their clip gain first." (else each point's first clause). Preview: ?hotvox. The user's
+  four vocal tracks reach +7.8 to +11.1 dB coming in (told them to lower clip gain first).

@@ -318,6 +318,9 @@
       if (value === "auto" || value === "clean" || value === "pocket") notes.push("'Synth' has no Mixology Link Mixology can reach: vocal pocket skipped.");
       if (value === "auto" || value === "polish") notes.push("Send 'Lead Vox' to 'FX 1-Vox Verb' ({daw:sendHow}): Mixology can't add sends.");
       const first = value === "auto" || value === "balance" ? ["Voxology says 'Lead Vox' was recorded too hot (it reaches +0.2 dB coming in, over the top of the meter; 29 spots clipped while it was recorded). Lower its clip gain first, until its loudest words peak around -6 dB. In {daw}: {daw:clipGain}. Then press AUTO-EDIT in Voxology again (its settings follow the level) and let Analyze Mix hear it again (Auto Analyze does it by itself): these moves are worked out from how loud it is now."] : [];
+      // ?hotvox: four vocal tracks too hot (the box folds to one line)
+      if (first.length && /[?&]hotvox/.test(location.search))
+        for (const n of ["Verse Rap (D)", "Chorus Rap", "Chorus Rap (D)"]) first.push(first[0].replace("'Lead Vox'", `'Vox- ${n}'`));
       // Make Room: one gain on the whole mix, the Full Mix's Final Output (what's already there counts).
       const room = P.spec ? (() => { const v = P.values.mix, ix = P.spec.PROC_INDEX; return v[ix.chain_on] > 0.5 && v[ix.fin_on] > 0.5 ? v[ix.fin_out] : 0; })() : 0;
       const roomTo = Math.max(-24, +(-6 - 6.8).toFixed(1)), roomDb = +(roomTo - room).toFixed(1);

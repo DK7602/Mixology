@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.42.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.42.1 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -369,7 +369,8 @@ the line above them) change when the mix sounds different now. Press **Analyze M
 **Recorded too hot?** When Voxology's Auto-Edit finds a vocal clipped or over the top of the meter in the recording
 itself, Auto Mix, Balance, Polish and Vocal Pocket show **FIX THIS FIRST** above their changes: lower that vocal's clip
 gain (how, in your DAW), then let Analyze Mix hear it again (Auto Analyze does it by itself). Their level moves are worked
-out from how loud the vocal is now, so fixing it after would change the balance again.
+out from how loud the vocal is now, so fixing it after would change the balance again. With more than one point the box
+folds to one line (which tracks) so the changes stay readable: **SHOW** opens it, **HIDE** folds it again.
 
 **Your tracks** (button under the Mix Assistant) shows what Analyze Mix heard for each track: its role, level
 after the fader, peak and width. **Live view** switches the Mix Assistant back to the live readings.

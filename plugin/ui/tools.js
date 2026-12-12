@@ -7,6 +7,9 @@ import { ROLES, roleIcon } from "./roles.js";
 import { sheet, sheetNow, stillOpen, TOOL_NAMES } from "./sheets.js";
 import { dawName, say } from "./daws.js";
 
+// FIX THIS FIRST folded (null: not chosen yet, so it folds itself when there are several points)
+let firstFolded = null;
+
 const TOOL_ICON = { auto: "wand", balance: "sliders", clean: "wave", pocket: "mic", stereo: "rings", polish: "star" };
 const TOOL_ABOUT = {
   auto: "Everything together: levels, pans, low cuts, mud and vocal pocket dips, EQ, compression, space and the mix's tone.",
@@ -102,8 +105,27 @@ export async function openToolSheet(app, tool) {
     const fb = el("div", "card", body, { position: "relative", flex: "none", margin: "0 0 12px", padding: "12px 16px 12px 52px", fontSize: "17px", lineHeight: "1.4",
       border: "1.5px solid #ff8f3c", boxShadow: "0 0 12px rgba(255,120,40,0.25)" });
     fb.insertAdjacentHTML("beforeend", `<div style="position:absolute;left:14px;top:12px;width:28px;height:28px;color:#ff8f3c">${icon("headroom")}</div>`);
-    el("div", "", fb, { color: "#ff8f3c", fontSize: "14px", letterSpacing: "0.08em", fontWeight: "600", marginBottom: "4px" }).textContent = "FIX THIS FIRST";
-    for (const n of plan.first) el("div", "", fb, { marginBottom: "4px" }).textContent = n;
+    // Folds to one line (HIDE / SHOW) so the changes below stay readable; folded by itself when there are several
+    // (the choice is kept while Mixology is open).
+    const hd = el("div", "", fb, { display: "flex", alignItems: "center", gap: "12px", marginBottom: "4px", cursor: "pointer" });
+    el("div", "", hd, { color: "#ff8f3c", fontSize: "14px", letterSpacing: "0.08em", fontWeight: "600", flex: "1" }).textContent =
+      plan.first.length > 1 ? `FIX THIS FIRST \u00b7 ${plan.first.length}` : "FIX THIS FIRST";
+    const fold = el("button", "small-btn", hd, { height: "30px", fontSize: "14px", padding: "0 12px", flex: "none" });
+    const short = el("div", "", fb, { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: "var(--text-dim)" });
+    const hot = plan.first.map((n) => /^Voxology says '(.+?)' was recorded too hot/.exec(n)).filter(Boolean).map((m) => `'${m[1]}'`);
+    short.textContent = hot.length === plan.first.length
+      ? `Recorded too hot: ${hot.join(", ")}. Lower ${hot.length > 1 ? "their" : "its"} clip gain first.`
+      : plan.first.map((n) => n.split(/ \((?:it |\d)/)[0].replace(/\.$/, "")).join(" \u00b7 ");
+    const full = el("div", "", fb);
+    for (const n of plan.first) el("div", "", full, { marginBottom: "4px" }).textContent = n;
+    if (firstFolded === null) firstFolded = plan.first.length > 1;
+    const showFold = () => {
+      full.style.display = firstFolded ? "none" : "";
+      short.style.display = firstFolded ? "" : "none";
+      fold.textContent = firstFolded ? "SHOW" : "HIDE";
+    };
+    hd.addEventListener("click", () => { firstFolded = !firstFolded; showFold(); });
+    showFold();
   }
 
   // ---- your ears: how the vocal sounds right now (Balance and Auto Mix aim for it; saved with the project)
