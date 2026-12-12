@@ -1483,4 +1483,5 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   no longer too hot (recordedPeakDb + Input). Older Voxology: "install the new Beta, or lower each clip gain".
 - Beta 46 (2026-12-12): Mixology 0.43.0 (f7a34dc) + Voxology 0.80.0 (12e1444). Installer run 49011289230 (#57,
   "Beta 46", 0.46.0): Windows installer GREEN (artifact 16632363417); Mixology (macOS) cancelled again (GitHub: no
-  macOS runner), failed jobs re-run. Build & Test Windows green: Mixology 49011284796, Voxology 49011281448.
+  macOS runner); the re-run passed: whole run GREEN, macOS installer artifact 16634572478. Build & Test all green
+  (Windows + sanitizers): Mixology 49011284796, Voxology 49011281448.
