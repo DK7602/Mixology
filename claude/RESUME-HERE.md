@@ -1473,3 +1473,5 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   (HIDE / SHOW; folded by itself when there are several points; firstFolded kept while Mixology is open): "Recorded
   too hot: 'A', 'B'... Lower their clip gain first." (else each point's first clause). Preview: ?hotvox. The user's
   four vocal tracks reach +7.8 to +11.1 dB coming in (told them to lower clip gain first).
+- Beta 45 (2026-12-12): Mixology 0.42.1 (5e2b8be) + Voxology 0.79.0. Installer run 48986077936 (#56, "Beta 45",
+  0.45.0): GREEN (Windows artifact 16622366195, macOS 16622627834). Mixology Build & Test 48986077491 green.
