@@ -114,7 +114,7 @@ export async function openToolSheet(app, tool) {
     const short = el("div", "", fb, { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: "var(--text-dim)" });
     const hot = plan.first.map((n) => /^Voxology says '(.+?)' was recorded too hot/.exec(n)).filter(Boolean).map((m) => `'${m[1]}'`);
     short.textContent = hot.length === plan.first.length
-      ? `Recorded too hot: ${hot.join(", ")}. Lower ${hot.length > 1 ? "their" : "its"} clip gain first.`
+      ? `Recorded too hot: ${hot.join(", ")}. Press FIX IT (Voxology 0.80+ turns its Input down), or lower ${hot.length > 1 ? "their" : "its"} clip gain.`
       : plan.first.map((n) => n.split(/ \((?:it |\d)/)[0].replace(/\.$/, "")).join(" \u00b7 ");
     const full = el("div", "", fb);
     for (const n of plan.first) el("div", "", full, { marginBottom: "4px" }).textContent = n;
@@ -126,6 +126,19 @@ export async function openToolSheet(app, tool) {
     };
     hd.addEventListener("click", () => { firstFolded = !firstFolded; showFold(); });
     showFold();
+    // v0.43 FIX IT: Voxology (0.80+) turns its Input down on each vocal that came in too hot (the same sound).
+    if (hot.length) {
+      const fix = el("button", "small-btn red", hd, { height: "30px", fontSize: "14px", padding: "0 14px", flex: "none" });
+      fix.textContent = "FIX IT";
+      fix.title = "Each vocal's Voxology turns its Input down and moves its gate, Rider, Compressor and Saturation with it: the same sound, at a normal level.";
+      fix.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        fix.disabled = true;
+        await app.command("fixHot", {});   // (its message shows as a toast)
+        fix.disabled = false;
+      });
+      hd.insertBefore(fix, fold);
+    }
   }
 
   // ---- your ears: how the vocal sounds right now (Balance and Auto Mix aim for it; saved with the project)

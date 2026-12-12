@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.42.1 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.43.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -371,6 +371,11 @@ itself, Auto Mix, Balance, Polish and Vocal Pocket show **FIX THIS FIRST** above
 gain (how, in your DAW), then let Analyze Mix hear it again (Auto Analyze does it by itself). Their level moves are worked
 out from how loud the vocal is now, so fixing it after would change the balance again. With more than one point the box
 folds to one line (which tracks) so the changes stay readable: **SHOW** opens it, **HIDE** folds it again.
+**FIX IT** (since 0.43, with Voxology 0.80 or newer) does it for you: each listed vocal's Voxology turns its **Input**
+down until the loudest words peak around -6 dB, and moves its gate, Rider, Compressor and Saturation with it, so the
+vocal sounds the same, only at a normal level. Then play the song for about 20 seconds so Mixology hears the new levels,
+and open the tool again. Lowering the clip gain at the source is still a little better (your DAW's meters then read
+right too); with an older Voxology FIX IT says so and you lower the clip gain by hand.
 
 **Your tracks** (button under the Mix Assistant) shows what Analyze Mix heard for each track: its role, level
 after the fader, peak and width. **Live view** switches the Mix Assistant back to the live readings.

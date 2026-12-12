@@ -331,6 +331,7 @@
       B.plan = { ...hd, groupHints: (value === "auto" || value === "balance") && !busSet ? ["Pad"] : [], id: B.planId, tool: value, title, valid: true, summary: `${changes.length} changes for ${window.__mixStyle || "Hip Hop - Modern Clean"}: levels: the hats -3.4 dB, the kick -1.5 dB; pans: 2 tracks; 1 low cut, 1 mud dip; 2 pocket dips.`, notes, first, changes };
       return { ok: true, plan: B.plan };
     }
+    if (name === "fixHot") return { ok: true, info: "Done: each Voxology whose vocal came in too hot turned its Input down to about -6 dB peaks and moved its gate, Rider, Compressor and Saturation with it, so it sounds the same, only at a normal level. Play the song for about 20 seconds so Mixology hears the new levels, then open this tool again." };
     if (name === "vocalTaste" && arg && arg.hash) {
       if (!B.an.report) return fail("Analyze Mix first (with the vocal singing): then Mixology knows where your vocal sits now.");
       const t = B.an.report.tracks.find((x) => x.hash === arg.hash);

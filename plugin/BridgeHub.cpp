@@ -2380,6 +2380,33 @@ juce::var BridgeHub::command (const juce::String& name, const juce::var& arg)
             ++analysisVersion;
         }
     }
+    else if (name == "fixHot")
+    {
+        // v0.43 FIX THIS FIRST's FIX IT: every Voxology on a vocal turns its Input down where the vocal comes in over the
+        // top of the meter (Voxology 0.80's TURN INPUT DOWN: Input to about -6 dB peaks, its gate, Rider, Compressor and
+        // Saturation moved with it, so it sounds the same). One that isn't too hot leaves everything as it is.
+        auto& link = rack::Link::process();
+        const auto ms = suite::nowMs();
+        int sent = 0, old = 0;
+        for (const auto& u : link.units (ms))
+        {
+            if (u.product != rack::Product::voxology || u.role == rack::Role::beat || u.slot < 0) continue;
+            if (u.version < suite::packVersion (0, 80, 0)) { ++old; continue; }
+            rack::Request q;
+            q.change = rack::Change::coach;
+            q.module = "vox.output";
+            q.control = "fixinput";
+            std::string why;
+            if (link.request (u.slot, u.generation, q, ms, why) != 0) ++sent;
+        }
+        if (sent == 0)
+            r = { false, old > 0 ? "These vocals' Voxology is older than 0.80, which can't do it: install the new Sonicology Beta, or lower each vocal's clip gain by hand."
+                                 : "No Voxology answered. Play the song once (so each Voxology is running), then press FIX IT again." };
+        else
+            info = "Done: each Voxology whose vocal came in too hot turned its Input down to about -6 dB peaks and moved its gate, Rider, Compressor and "
+                   "Saturation with it, so it sounds the same, only at a normal level. Play the song for about 20 seconds so Mixology hears the new levels, "
+                   "then open this tool again.";
+    }
     else if (name == "vocalTaste")
     {
         const auto taste = value.toString();

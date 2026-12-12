@@ -1475,3 +1475,9 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   four vocal tracks reach +7.8 to +11.1 dB coming in (told them to lower clip gain first).
 - Beta 45 (2026-12-12): Mixology 0.42.1 (5e2b8be) + Voxology 0.79.0. Installer run 48986077936 (#56, "Beta 45",
   0.45.0): GREEN (Windows artifact 16622366195, macOS 16622627834). Mixology Build & Test 48986077491 green.
+- v0.43.0 (2026-12-12, with Voxology 0.80.0, the user: "yes build the Voxology input knob fix"): FIX THIS FIRST's
+  FIX IT button (tools.js; only when the points are "recorded too hot") -> BridgeHub command "fixHot": a Rack request
+  (Change::coach, control "fixinput") to every Voxology unit (role not beat, version >= 0.80) on the rack link;
+  Voxology's fixInput() turns Input down to about -6 dB peaks with vox::withInput (gate / Rider / Compressor /
+  Saturation moved: the same sound), or does nothing when the vocal isn't too hot. Voxology then reports the vocal
+  no longer too hot (recordedPeakDb + Input). Older Voxology: "install the new Beta, or lower each clip gain".
