@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.45.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.46.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -335,7 +335,19 @@ What it looks at:
   style (country, pop, R&B and folk sit the vocal more forward than rock). The rest of the mix is what Mixology
   hears on the Stereo Out, so a beat without a Link still counts. Each lead vocal track is also measured on its own
   (while it sings), so you can set your ears for one track (see "One vocal track at a time" below).
-- **Kick and 808 / bass**: whether they fight over the same low frequencies when they hit together.
+- **Kick and 808 / bass (punch)**, measured against released songs with separate kick and bass tracks (rap songs
+  for Hip Hop, Trap, R&B, Afro and Latin; pop and electronic songs for Pop and Electronic). Mixology only names what is
+  outside about 9 in 10 of them:
+  - **Kick and bass fight for the low end**: when they hit together, most of their low end sits in the same place
+    (released songs share 45-75 %; more than that is a fight).
+  - **The kick hides under the bass**: the kick has much less low end than the 808 (in released songs it has about as
+    much or more).
+  - **The kick sits low in the mix**: the kick is quieter against the whole mix than in released songs of your genre.
+  - **The kick's hits are flattened**: its peaks hardly stand above its body (heavy compression, a limiter or a
+    clipper on it), so it loses the snap that makes it punch.
+  - **The 808 / bass is mostly deep sub**: very little of it at 80-250 Hz, the part phones and car speakers play.
+  The last three need Mixology Link on the kick and the 808 tracks and a genre with measured songs (the first two
+  work in every genre).
 - **Words covered**: instruments as loud as the vocal at 1.6 - 4 kHz (where words are understood).
 - **Tone against your style**: muddy low mids, harsh upper mids, too much or too little low end, dull or very
   bright top. The low end is also judged in two halves, so one can't hide the other: **deep sub** (40-63 Hz, felt
@@ -412,7 +424,9 @@ list: every change it wants to make, **now → new**, and why, in plain words. U
 
 - **Balance**: fader levels. Each kind of instrument against the others (kick, 808 / bass, snare, hats, keys,
   synths, guitars; one "Drum Machine" track counts as the whole kit) using your genre's usual balance; only clear
-  outliers move. Then the lead vocal against the rest of the mix, at most 4 dB per Apply, and ad-libs under the
+  outliers move. The 808 / bass against the kick is measured on released songs: in rap the 808 sits about 5.5 dB
+  under the kick (Trap 4 dB, as its 808s sit more forward), in pop and electronic 2.5 dB (before version 0.46.0
+  Balance put a hip hop 808 1 dB over the kick, which buried the kick's punch). Then the lead vocal against the rest of the mix, at most 4 dB per Apply, and ad-libs under the
   vocal. The overall loudness stays the same, so you can judge before / after fairly (louder always sounds
   "better" at first). Tracks of one kind move together, so their balance among themselves stays yours. Channels
   without a Link (e.g. a printed beat) move with the rest of the band; when such a channel carries a big part of

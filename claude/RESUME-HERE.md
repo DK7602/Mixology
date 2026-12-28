@@ -1582,3 +1582,18 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     punch < -3 are all caught by the whole bass-light check instead): none of them trips the new checks; nor do the
     user's V1 (sub +1.6, punch -0.8) and V14 (+0.9, -1.9): their low end is inside the pro range. Test: "deep sub and
     punch are judged apart". Manual: Analyze Mix's "Tone against your style" bullet.
+  - Round 5 (the user: "The 808 and kick need more punch. What would detect that?" -> "yes build the punch check"):
+    Mixology 0.46.0. MoisesDB kick / snare / hi-hat / percussion / bass tracks of 58 songs (17 rap, 34 pop, 7 electronic)
+    measured as Mixology Link hears tracks (tools/pro/kick_measure.cpp, py/process_kick.py; activeIn = > -70 and
+    within 25 dB of the track's loudest). Rap (n=17) median [P10 .. P90]: kick/bass low-end overlap 0.60 [0.43 .. 0.70],
+    kick vs bass low end +4.6 dB [0.2 .. 8.9], kick crest (peak - RMS per moment) 7.4 [6.3 .. 9.5], bass 80-250 vs 40-63
+    Hz +6.5 [-9.9 .. 11.9], kick vs mix (K-weighted, while it hits) -5.1 [-7.8 .. -2.6], bass vs kick loudness -5.5
+    [-9.7 .. -1.3] (deep-808 songs -1.3 / -3.6 / -7.0), snare -2.7, hats -12.5, perc -11.2. Pop + electronic (n=41):
+    overlap 0.58 [0.49 .. 0.77], crest 9.1 [8.1 .. 9.9], kick vs mix -7.2 [-11.0 .. -4.5], bass 80-250 vs 40-63 +6.1
+    [-4.5 .. 13.2], bass vs kick -2.3 [-6.8 .. 2.1], hats -19.3. Changes: kick-bass warns at overlap > 0.75 (was 0.5:
+    3 in 4 released songs tripped it), kick-quiet at < -6 (was -12), new kick-low (< -8 rap / -11 pop+el), kick-soft
+    (crest < 6.0 / 7.5), bass-deep (< -10 / -5), only for genres with measured songs; Balance bass weight hip hop /
+    R&B / afro / latin -5.5 (was +1: Balance turned 808s up over the kick), trap -4, pop / electronic -2.5 (was -1).
+    Snare / hats / perc weights not changed yet (hats -9 vs released -12.5 rap / -19 pop: a later round). Tests:
+    [punch] (pro-like kick and 808 quiet, each check fires, genre ranges, overlap like released songs is no fight);
+    Balance tests' 808 moved to k808AtBalance (-6.8 dB fader) so they still test the vocal moves. 274 + 282 pass.

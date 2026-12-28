@@ -91,8 +91,12 @@ namespace mixology::mix
             return "the tracks";
         }
 
-        // Loudness of each kind of instrument against the kick (dB, K-weighted, while it plays), per genre.
-        // Starting points from typical mixes of each style: only clear outliers get moved.
+        // Loudness of each kind of instrument against the kick (dB, K-weighted, while it plays), per genre: only clear
+        // outliers get moved. The bass / 808 is measured on released songs with stems (MoisesDB, tools/pro/kick_measure:
+        // the bass stem against the kick track as Mixology Link hears them): rap -5.5 (17 songs; the ones whose bass is
+        // a deep 808 -1.3 / -3.6 / -7.0, so Trap sits it a little more forward, -4), pop and electronic -2.3 (41). Until
+        // v0.45 it was +1 for hip hop and -1 for pop: Balance turned 808s up over the kick, which costs the kick its
+        // punch. The other instruments are still starting points.
         struct Weights
         {
             std::map<Role, double> instruments;
@@ -109,9 +113,10 @@ namespace mixology::mix
                 w.adlibs = adlibs;
                 return w;
             };
-            if (genre == "hiphop" || genre == "trap" || genre == "rnb" || genre == "afro" || genre == "latin")
-                return make (0, -2, -9, -10, 1, -6, -5, -6, -7);
-            if (genre == "pop" || genre == "electronic") return make (0, -1, -9, -10, -1, -5, -4, -5, -8);
+            if (genre == "trap") return make (0, -2, -9, -10, -4, -6, -5, -6, -7);
+            if (genre == "hiphop" || genre == "rnb" || genre == "afro" || genre == "latin")
+                return make (0, -2, -9, -10, -5.5, -6, -5, -6, -7);
+            if (genre == "pop" || genre == "electronic") return make (0, -1, -9, -10, -2.5, -5, -4, -5, -8);
             if (genre == "rock") return make (0, 1, -9, -9, -1, -5, -6, 1, -8);
             return make (0, 0, -9, -8, 0, -2, -5, -1, -8);   // country, folk, gospel, worship, jazz, cinematic
         }

@@ -1171,6 +1171,10 @@ namespace mixology::mix
         }
 
         // ---- 3. kick and 808 / bass ------------------------------------------------------------
+        // Where the kick and the 808 / bass sit in released songs with stems, measured the way Mixology Link hears
+        // tracks (MoisesDB: 17 rap songs, 41 pop / electronic; tools/pro/kick_measure). Each check names only what is
+        // outside about 9 in 10 of them; genres without measured songs get only the first two (kick and 808 sharing
+        // the low end, the kick buried under it).
         std::vector<std::uint32_t> kicks, basses;
         for (const auto& t : r.tracks)
         {
@@ -1178,24 +1182,53 @@ namespace mixology::mix
             if (t.role == Role::kick) kicks.push_back (t.hash);
             if (t.role == Role::bass) basses.push_back (t.hash);
         }
-        if (! kicks.empty() && ! basses.empty())
+        struct PunchNorms { bool measured; const char* songs; double kickVsMix, kickCrest, bassAudible; };
+        const auto genreKey = style.key.substr (0, style.key.find ('.'));
+        const PunchNorms norms = genreKey == "hiphop" || genreKey == "trap" || genreKey == "rnb" || genreKey == "afro" || genreKey == "latin"
+                                     ? PunchNorms { true, "released rap songs", -8.0, 6.0, -10.0 }
+                                 : genreKey == "pop" || genreKey == "electronic" ? PunchNorms { true, "released pop and electronic songs", -11.0, 7.5, -5.0 }
+                                                                                 : PunchNorms { false, "", 0.0, 0.0, 0.0 };
+        auto isIn = [] (const std::vector<std::uint32_t>& v, std::uint32_t key) { return std::find (v.begin(), v.end(), key) != v.end(); };
+        auto medianOf = [] (std::vector<double> v) {
+            std::nth_element (v.begin(), v.begin() + static_cast<long> (v.size() / 2), v.end());
+            return v[v.size() / 2];
+        };
+        if (! kicks.empty())
         {
             double shareSum = 0.0, kickLowE = 0.0, bassLowE = 0.0;
             int together = 0;
+            std::vector<double> kickVsMix, kickCrest, bassAudible;
             for (const auto& m : moments)
             {
                 std::array<double, kBands> k {}, b {};
                 bool kOn = false, bOn = false;
+                double kickE = 0.0, loudestKick = -1.0e9, crestOfLoudest = 0.0;
                 for (const auto& t : m.tracks)
                 {
                     const auto key = keyOf (t);
-                    const bool isKick = std::find (kicks.begin(), kicks.end(), key) != kicks.end();
-                    const bool isBass = std::find (basses.begin(), basses.end(), key) != basses.end();
+                    const bool isKick = isIn (kicks, key), isBass = isIn (basses, key);
                     if (! (isKick || isBass) || ! activeIn (t, acc.at (key).maxLoud)) continue;
-                    for (int i = kKickBassFrom; i <= kKickBassTo; ++i)
+                    for (int i = 0; i < kBands; ++i)
                         (isKick ? k : b)[static_cast<std::size_t> (i)] += toE (t.frame.bandDb[static_cast<std::size_t> (i)] + t.faderDb);
                     (isKick ? kOn : bOn) = true;
+                    if (isKick)
+                    {
+                        const double heard = t.frame.loudness + t.faderDb + busOf (key);
+                        kickE += toE (heard);
+                        if (heard > loudestKick) { loudestKick = heard; crestOfLoudest = t.frame.peakDb - t.frame.rmsDb; }
+                    }
                 }
+                auto range = [] (const std::array<double, kBands>& e, int from, int to) {
+                    double s = 0.0;
+                    for (int i = from; i <= to; ++i) s += e[static_cast<std::size_t> (i)];
+                    return s;
+                };
+                if (kOn)
+                {
+                    kickCrest.push_back (crestOfLoudest);
+                    if (! m.mix.silent) kickVsMix.push_back (toDb (kickE) - m.mix.loudness);
+                }
+                if (bOn && range (b, 3, 5) > 0.0) bassAudible.push_back (toDb (range (b, 6, 11)) - toDb (range (b, 3, 5)));
                 if (! (kOn && bOn)) continue;
                 double shared = 0.0, kT = 0.0, bT = 0.0;
                 for (int i = kKickBassFrom; i <= kKickBassTo; ++i)
@@ -1211,24 +1244,62 @@ namespace mixology::mix
                 bassLowE += bT;
                 ++together;
             }
-            std::vector<std::string> names;
-            for (auto key : kicks) names.push_back (trackOf (key).name);
-            for (auto key : basses) names.push_back (trackOf (key).name);
+            std::vector<std::string> kickNames, bassNames, names;
+            for (auto key : kicks) kickNames.push_back (trackOf (key).name);
+            for (auto key : basses) bassNames.push_back (trackOf (key).name);
+            names = kickNames;
+            names.insert (names.end(), bassNames.begin(), bassNames.end());
             if (together >= 5)
             {
                 const double overlap = shareSum / together;
                 const double balance = toDb (kickLowE) - toDb (bassLowE);
-                if (overlap > 0.5)
+                // Most released songs share 45 - 75 % (median 59 %): only more than that is a fight.
+                if (overlap > 0.75)
                     out.push_back ({ "kick-bass", "warn", "kick", "Kick and bass fight for the low end",
-                                     "When they hit together, " + fmt0 (overlap * 100.0) + " % of their low end (40 - 160 Hz) sits in the same place. That makes the bottom muddy and the kick lose its punch.",
+                                     "When they hit together, " + fmt0 (overlap * 100.0) + " % of their low end (40 - 160 Hz) sits in the same place, more than in 9 in 10 "
+                                     "released songs (most share 45 - 75 %). That makes the bottom muddy and the kick lose its punch.",
                                      "Yes, for most " + style.name + " mixes: a clean low end is what makes it hit on big speakers and in the car.",
                                      { "Let each own a spot: the kick's punch around 60 - 100 Hz, the 808 / bass below 60 Hz (a small EQ dip in each where the other lives).",
                                        "Or duck the 808 for a moment each time the kick hits (sidechain compression on the 808, triggered by the kick)." }, names });
-                if (balance < -12.0)
+                // In released songs the kick has about as much low end as the bass or more (rap: +4.6 dB, the least 0).
+                if (balance < -6.0)
                     out.push_back ({ "kick-quiet", "info", "kick", "The kick hides under the bass",
-                                     "In the low end the kick is " + fmt1 (-balance) + " dB under the 808 / bass while both play.",
-                                     "Only if the kick doesn't come through. In 808-heavy styles the kick is often just the click on top.",
-                                     { "Raise " + joinNames ({ trackOf (kicks.front()).name }) + " 2 - 3 dB, or bring out its click around 2 - 4 kHz." }, names });
+                                     "In the low end the kick is " + fmt1 (-balance) + " dB under the 808 / bass while both play. In released songs the kick "
+                                     "has about as much low end as the 808 or more, so it punches through.",
+                                     "Only if the kick doesn't come through.",
+                                     { "Raise " + joinNames ({ kickNames.front() }) + " 2 - 3 dB or turn the 808 down 1 - 2 dB, or bring out the kick's click around 2 - 4 kHz." }, names });
+            }
+            if (norms.measured && kickVsMix.size() >= 10)
+            {
+                const double level = medianOf (kickVsMix);
+                if (level < norms.kickVsMix)
+                    out.push_back ({ "kick-low", level < norms.kickVsMix - 3.0 ? "warn" : "info", "kick", "The kick sits low in the mix",
+                                     "While it hits, the kick is " + fmt1 (-level) + " dB under the whole mix. In 9 in 10 " + std::string (norms.songs) + " it is "
+                                     + fmt0 (-norms.kickVsMix) + " dB under or closer, so the beat loses its punch.",
+                                     level < norms.kickVsMix - 3.0 ? "Yes: the drums won't hit." : "Only if the kick doesn't punch through.",
+                                     { "Raise " + joinNames (kickNames) + " 1 - 2 dB.", "If the low end then gets heavy, turn the 808 down a little instead of the kick." }, kickNames });
+            }
+            if (norms.measured && kickCrest.size() >= 10)
+            {
+                const double crest = medianOf (kickCrest);
+                if (crest < norms.kickCrest)
+                    out.push_back ({ "kick-soft", "info", "kick", "The kick's hits are flattened",
+                                     "The kick's peaks stand only " + fmt1 (crest) + " dB above its body. In 9 in 10 " + std::string (norms.songs) + " they stand "
+                                     + fmt1 (norms.kickCrest) + " dB or more: a squashed kick (heavy compression, a limiter or clipper on it) loses the snap that makes it punch.",
+                                     "Only if the kick sounds soft or flat.",
+                                     { "On " + joinNames (kickNames) + ": less compression or clipping, or a compressor with a slow attack (20 - 30 ms) so the front of each hit gets through.",
+                                       "Or a transient shaper with more attack." }, kickNames });
+            }
+            if (norms.measured && ! basses.empty() && bassAudible.size() >= 10)
+            {
+                const double audible = medianOf (bassAudible);
+                if (audible < norms.bassAudible)
+                    out.push_back ({ "bass-deep", "info", "bass", "The 808 / bass is mostly deep sub",
+                                     "Its 80 - 250 Hz (what phones, laptops and car speakers play) is " + fmt1 (-audible) + " dB under its 40 - 63 Hz. In 9 in 10 "
+                                     + std::string (norms.songs) + " it's " + fmt0 (-norms.bassAudible) + " dB under or more: on small speakers this 808 nearly disappears.",
+                                     "Only if the bass gets lost on phones or small speakers.",
+                                     { "Add a little saturation or distortion to " + joinNames (bassNames) + ": its harmonics carry the note on small speakers.",
+                                       "Or raise it 1 - 2 dB around 100 - 150 Hz." }, bassNames });
             }
         }
 

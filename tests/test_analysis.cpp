@@ -279,6 +279,9 @@ namespace
 
     // The sounds of a small beat (levels before the fader).
     AnalysisFrame kickFrame() { return shaped ([] (int b) { return std::max (bump (b, 5, 2.0, -12.0), bump (b, 22, 2.0, -30.0)); }, 15.0); }
+    // bassFrame() alone reads 1.3 dB over kickFrame(); on this fader the 808 sits where released rap songs have it against
+    // the kick (Balance's -5.5 dB), so a test about something else finds the beat balanced.
+    constexpr double k808AtBalance = -6.8;
     AnalysisFrame bassFrame (double centre = 4.0) { return shaped ([=] (int b) { return bump (b, static_cast<int> (centre), 2.2, -11.0); }, 6.0); }
     AnalysisFrame hatsFrame() { return shaped ([] (int b) { return bump (b, 27, 2.5, -24.0); }, 16.0, 0.2); }
     AnalysisFrame vocalFrame (double level = -14.0) { return shaped ([=] (int b) { return bump (b, 19, 4.0, level); }, 10.0, 0.02); }
@@ -382,6 +385,107 @@ TEST_CASE ("Analyze Mix: kick and 808 on top of each other, and kept apart", "[a
         auto r = listen ([&] (int i) { return std::vector<TrackSample> { sample ("Kick", i % 2 ? kickHigh : silentFrame()), sample ("808", subLow) }; }).evaluate ({});
         CHECK (find (r, "kick-bass") == nullptr);
     }
+}
+
+TEST_CASE ("Analyze Mix: the kick and 808 against released songs (punch)", "[analysis][punch]")
+{
+    // Ranges from released songs with stems (rap for hip hop / trap / R&B / afro / latin; pop and electronic): only what
+    // is outside about 9 in 10 of them is named.
+    const auto proKick = kickFrame();                                                   // peaks 15 dB over its body
+    const auto pro808 = shaped ([] (int b) { return std::max (bump (b, 4, 2.2, -11.0), bump (b, 8, 2.0, -17.0)); }, 6.0);   // sub + harmonics
+    auto beat = [&] (const AnalysisFrame& kick, double kickFader, const AnalysisFrame& b808, const std::string& styleKey) {
+        Analysis a;
+        Style s;
+        s.key = styleKey;
+        a.begin (s);
+        for (int i = 0; i < 150; ++i)
+        {
+            Moment m;
+            m.tracks = { sample ("Kick", kick, kickFader), sample ("808", b808, k808AtBalance), sample ("Hats", hatsFrame()), sample ("Lead Vox", vocalFrame()) };
+            m.mix = mixOf (m.tracks);
+            a.add (m);
+        }
+        return a.evaluate ({});
+    };
+    auto none = [] (const Report& r) {
+        for (const char* id : { "kick-low", "kick-soft", "bass-deep", "kick-quiet" })
+        {
+            INFO (id);
+            CHECK (find (r, id) == nullptr);
+        }
+    };
+    SECTION ("a kick and 808 like released rap songs: nothing to say")
+    {
+        none (beat (proKick, 0.0, pro808, "hiphop.modern"));
+        none (beat (proKick, 0.0, pro808, "trap.hard808"));
+    }
+    SECTION ("the kick low in the mix")
+    {
+        const auto r = beat (proKick, -12.0, pro808, "hiphop.modern");
+        const auto* s = find (r, "kick-low");
+        REQUIRE (s != nullptr);
+        CHECK (mentions (s, "Kick"));
+        CHECK (s->text.find ("released rap songs") != std::string::npos);
+    }
+    SECTION ("a flattened kick")
+    {
+        const auto squashed = shaped ([] (int b) { return std::max (bump (b, 5, 2.0, -12.0), bump (b, 22, 2.0, -30.0)); }, 4.0);
+        const auto r = beat (squashed, 0.0, pro808, "hiphop.modern");
+        const auto* s = find (r, "kick-soft");
+        REQUIRE (s != nullptr);
+        CHECK (s->steps.front().find ("slow attack") != std::string::npos);
+    }
+    SECTION ("an 808 that is only deep sub")
+    {
+        const auto deep = shaped ([] (int b) { return bump (b, 3, 1.5, -11.0); }, 6.0);
+        const auto r = beat (proKick, 0.0, deep, "hiphop.modern");
+        const auto* s = find (r, "bass-deep");
+        REQUIRE (s != nullptr);
+        CHECK (mentions (s, "808"));
+        CHECK (s->steps.front().find ("saturation") != std::string::npos);
+    }
+    SECTION ("genres without measured songs: only the kick and 808 together are judged")
+    {
+        const auto squashed = shaped ([] (int b) { return std::max (bump (b, 5, 2.0, -12.0), bump (b, 22, 2.0, -30.0)); }, 4.0);
+        const auto r = beat (squashed, -14.0, shaped ([] (int b) { return bump (b, 3, 1.5, -11.0); }, 6.0), "jazz.jazz");
+        for (const char* id : { "kick-low", "kick-soft", "bass-deep" })
+        {
+            INFO (id);
+            CHECK (find (r, id) == nullptr);
+        }
+        CHECK (find (r, "kick-quiet") != nullptr);   // buried under the bass: said in every genre
+    }
+    SECTION ("each genre's own range: where a kick starts to be low for rap is still usual for pop")
+    {
+        double fader = 0.0;
+        while (fader > -20.0 && find (beat (proKick, fader, pro808, "hiphop.modern"), "kick-low") == nullptr) fader -= 0.5;
+        REQUIRE (fader < -1.0);    // released rap songs' kick level is fine
+        REQUIRE (fader > -20.0);
+        CHECK (find (beat (proKick, fader, pro808, "pop.modern"), "kick-low") == nullptr);   // pop sits the kick lower
+    }
+}
+
+TEST_CASE ("Analyze Mix: kick and 808 sharing the low end like released songs is no fight", "[analysis][punch]")
+{
+    // Released songs share 45 - 75 % of their 40 - 160 Hz (median 59 %): Mixology used to warn from 50 %.
+    const auto kick = kickFrame();
+    const auto b808 = shaped ([] (int b) { return bump (b, 3, 2.5, -11.0); }, 6.0);
+    double overlap = 0.0;
+    {
+        double shared = 0.0, kT = 0.0, bT = 0.0;
+        for (int b = 3; b <= 9; ++b)
+        {
+            const double k = std::pow (10.0, kick.bandDb[static_cast<std::size_t> (b)] / 10.0);
+            const double x = std::pow (10.0, (b808.bandDb[static_cast<std::size_t> (b)] + k808AtBalance) / 10.0);
+            shared += std::min (k, x); kT += k; bT += x;
+        }
+        overlap = shared / std::min (kT, bT);
+    }
+    INFO ("overlap " << overlap);
+    REQUIRE (overlap > 0.5);
+    REQUIRE (overlap < 0.75);
+    auto r = listen ([&] (int) { return std::vector<TrackSample> { sample ("Kick", kick), sample ("808", b808, k808AtBalance), sample ("Lead Vox", vocalFrame()) }; }).evaluate ({});
+    CHECK (find (r, "kick-bass") == nullptr);
 }
 
 TEST_CASE ("Analyze Mix: vocal level against the beat", "[analysis]")
@@ -906,7 +1010,7 @@ TEST_CASE ("Plans: nothing without Analyze Mix", "[plan]")
 TEST_CASE ("Plans: Balance lifts a buried vocal and makes room for it", "[plan]")
 {
     auto tracks = [] (int) { return std::vector<TrackSample> {
-        sample ("Kick", kickFrame()), sample ("808", bassFrame()), sample ("Hats", hatsFrame()), sample ("Lead Vox", vocalFrame (-22.0), -6.0) }; };
+        sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Hats", hatsFrame()), sample ("Lead Vox", vocalFrame (-22.0), -6.0) }; };
     const auto r = listen (tracks).evaluate ({});
     REQUIRE (r.hasVocalRatio);
     REQUIRE (r.vocalTarget - r.vocalRatio > 6.0);
@@ -973,7 +1077,7 @@ TEST_CASE ("Analyze Mix: your ears per vocal track (a verse and a hook on their 
 {
     // The verse sings first, the hook after it, each on its own track; the hook sits about 6 dB higher.
     auto tracks = [] (int i) { return std::vector<TrackSample> {
-        sample ("Kick", kickFrame()), sample ("808", bassFrame()), sample ("Hats", hatsFrame()),
+        sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Hats", hatsFrame()),
         sample ("Verse Vox", i < 75 ? vocalFrame (-20.0) : silentFrame()), sample ("Hook Vox", i >= 75 ? vocalFrame (-14.0) : silentFrame()) }; };
     Analysis a = listen (tracks);
     const auto r0 = a.evaluate ({});
@@ -1040,7 +1144,7 @@ TEST_CASE ("Analyze Mix: your ears per vocal track (a verse and a hook on their 
 TEST_CASE ("Plans: Balance brings an outlier back, leaves a fitting beat alone", "[plan]")
 {
     auto tracks = [] (double hats) { return [=] (int) { return std::vector<TrackSample> {
-        sample ("Kick", kickFrame()), sample ("808", bassFrame()), sample ("Snare", padFrame (-16.0)), sample ("Hats", hatsFrame(), hats) }; }; };
+        sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Snare", padFrame (-16.0)), sample ("Hats", hatsFrame(), hats) }; }; };
     const auto loud = listen (tracks (12.0)).evaluate ({});
     const auto p = makePlan (Tool::balance, loud, channelsOf (tracks (12.0) (0)));
     const auto* h = change (p, "Hats", "level");
@@ -1081,7 +1185,7 @@ namespace
 TEST_CASE ("Plans: room for Masterology is one gain on the whole mix (the Full Mix's Final Output)", "[plan]")
 {
     using namespace mixology::proc;
-    auto tracks = [] (int) { return std::vector<TrackSample> { sample ("Kick", kickFrame()), sample ("808", bassFrame()), sample ("Lead Vox", vocalFrame (-12.0)) }; };
+    auto tracks = [] (int) { return std::vector<TrackSample> { sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Lead Vox", vocalFrame (-12.0)) }; };
     const auto r = listen (tracks, 150, 7.6).evaluate ({});   // peaks at +7.6 dBTP like the first test session
     auto chans = channelsOf (tracks (0));
     chans[1].locked = true;   // a protected channel changes nothing: no fader moves for room
