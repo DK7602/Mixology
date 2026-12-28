@@ -1485,3 +1485,18 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   "Beta 46", 0.46.0): Windows installer GREEN (artifact 16632363417); Mixology (macOS) cancelled again (GitHub: no
   macOS runner); the re-run passed: whole run GREEN, macOS installer artifact 16634572478. Build & Test all green
   (Windows + sanitizers): Mixology 49011284796, Voxology 49011281448.
+- Pro targets research (2026-12-28, the user: "I need them to Master, mix, and set vox based on pro songs not mine";
+  "yes start with the research collections"). Where the targets come from today: Voxology = pro (143 MUSDB18 vocal
+  stems, built-in pro references); Masterology's tone curve = commercial masters (Pestana et al., AES 2013); Masterology's
+  vocal-in-master norm genreVocalLevelDb = the user's own 13 songs (trap / R&B -3.0); Mixology's vocalTarget() per genre
+  (hip hop +1.0, trap +0.5, pop +1.5, rock -1.0) and the mixstyles.js tone curves = hand-set estimates.
+  Measured MUSDB18-7 (sigsep v0.4.0, 144 songs x 7 s, mostly rock / pop / indie, CC-BY; scratch only, measurements only)
+  with tools/pro/measure_vocal.cpp (Mixology's own TrackAnalyzer: 85 ms moments, K-weighted, vocal while it sings
+  (> -70 and within 25 dB of its max), beat = mix - vocal stem, median; and Masterology's measureStemLevels on the mix):
+  vocal vs beat median -2.8 dB (middle 60 % -5.3 .. -0.7, middle 80 % -6.1 .. -0.1); vocal in master median -6.4
+  (middle 60 % -7.9 .. -4.6). Both ~3-4 dB lower than the suite aims. MUSDB vocal stems include backing vocals (a lead
+  alone sits a little lower). Rap in MUSDB: Little Chicago's Finest - My Own -2.7 / -7.9, Tim Taler - Stalker -2.0 /
+  -6.7 (PR - Oh No / Happy Daze: 7 s excerpts with little vocal). Not changed yet: hip-hop / trap numbers need rap data
+  (MoisesDB: 17 rap songs with stems; needs the user to fill music.ai/research's form again for a new 7-day link).
+  Next: MoisesDB rap measured the same way -> Mixology vocalTarget (hip hop / trap / R&B), Masterology genreVocalLevelDb;
+  then the user's bought pro songs (style tone curves: 808 / sub, mud, presence, loudness).
