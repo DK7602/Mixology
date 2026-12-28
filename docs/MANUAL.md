@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.44.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.45.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -338,7 +338,11 @@ What it looks at:
 - **Kick and 808 / bass**: whether they fight over the same low frequencies when they hit together.
 - **Words covered**: instruments as loud as the vocal at 1.6 - 4 kHz (where words are understood).
 - **Tone against your style**: muddy low mids, harsh upper mids, too much or too little low end, dull or very
-  bright top.
+  bright top. The low end is also judged in two halves, so one can't hide the other: **deep sub** (40-63 Hz, felt
+  more than heard: phones and most speakers can't play it, but it still uses up loudness) and **punch** (80-125 Hz,
+  the part of the kick and 808 that phones and car speakers play). Released songs differ a lot down there (the 808's
+  note moves it), so Mixology only names a half that is clearly outside what songs in your style have: "Lots of deep
+  sub", "The bass punch is light" or "Boomy bass".
 - **Low rumble** in tracks that don't need low end (vocals, keys...): a low cut makes room.
 - **Stereo**: low end that isn't centred; tracks or a mix that could fall apart in mono.
 - **Left / right balance**: a mix that is louder on one side, and the tracks pulling it there (for example

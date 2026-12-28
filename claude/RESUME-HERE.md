@@ -1574,3 +1574,11 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       (V1 -0.8), low mids 200-500 +2.8 / +3.8 (630 Hz +3.4 over the pros: the mud), 1-2.5 kHz -0.9 (V1 -2.7: better),
       8-16 kHz -2.5 / -3.9 (V1 +0.1: darker; the old Masterology Air target -7 aimed there). Vocal in master
       (measureStemLevels) -5.0 (V1 -6.6; pro rap -5.9, middle half -7.4 .. -5.0): fine with the new -6 norm.
+  - Round 4 (the user: "yes build the split check"): Mixology 0.45.0. Analyze Mix's tone section: when 40-125 Hz on
+    average is inside +/- 3 dB of the style, the halves are judged apart: "sub-heavy" (40-63 Hz > +4 dB and > 3 dB over
+    80-125 Hz; warn > +6), "punch-light" (80-125 Hz < -3; warn < -5), "punch-heavy" (> +3.5; warn > +5.5). No "sub-light"
+    (released songs often have little deep sub). Steps name the kick / bass / beat tracks. Thresholds from the spread
+    of the 17 MoisesDB rap songs vs the new hiphop.modern target (sub -11 .. +1.2, punch -5.3 .. +2.5; the ones with
+    punch < -3 are all caught by the whole bass-light check instead): none of them trips the new checks; nor do the
+    user's V1 (sub +1.6, punch -0.8) and V14 (+0.9, -1.9): their low end is inside the pro range. Test: "deep sub and
+    punch are judged apart". Manual: Analyze Mix's "Tone against your style" bullet.

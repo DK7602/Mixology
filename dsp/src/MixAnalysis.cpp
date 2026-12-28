@@ -1238,6 +1238,10 @@ namespace mixology::mix
             const double mud = deviation (kMudFrom, kMudTo);
             const double harsh = deviation (kHarshFrom, kHarshTo);
             const double lows = deviation (kKickBassFrom, kKickBassTo - 1);
+            auto names0 = [] (const std::vector<std::string>& names, bool light) {
+                return names.empty() ? std::string (light ? "Raise the kick and bass tracks 1 - 2 dB." : "Lower the kick and bass tracks 1 - 2 dB.")
+                                     : std::string (light ? "Raise " : "Lower ") + joinNames (names) + " 1 - 2 dB.";
+            };
             const double air = deviation (kAirFrom, kAirTo);
             if (mud > 2.5)
             {
@@ -1255,17 +1259,44 @@ namespace mixology::mix
                                  harsh > 4.5 ? "Yes: it gets painful when played loud." : "Only if it sounds sharp or tiring.",
                                  { "The most in that range: " + joinNames (names) + ".", "Turn the loudest of them down 1 - 2 dB, or dip it around 3 - 4 kHz." }, names });
             }
+            std::vector<std::string> lowNames;   // the kick, bass / 808 and printed beats: where the low end comes from
+            for (const auto& t : r.tracks) if (counts (t) && (t.role == Role::kick || t.role == Role::bass || t.role == Role::beat)) lowNames.push_back (t.name);
+            const std::string lowWho = lowNames.empty() ? std::string ("the kick and bass tracks") : joinNames (lowNames);
             if (lows < -3.0 || lows > 3.0)
             {
                 const bool light = lows < 0.0;
-                std::vector<std::string> names;
-                for (const auto& t : r.tracks) if (counts (t) && (t.role == Role::kick || t.role == Role::bass || t.role == Role::beat)) names.push_back (t.name);
                 out.push_back ({ light ? "bass-light" : "bass-heavy", std::abs (lows) > 5.0 ? "warn" : "info", "bass",
                                  light ? "The low end is light for " + style.name : "The low end is heavy for " + style.name,
                                  "40 - 125 Hz is " + fmt1 (std::abs (lows)) + " dB " + (light ? "under" : "over") + " what " + style.name + " usually has.",
                                  light ? "Only if the mix sounds thin on good speakers or headphones." : "Only if it booms or your speakers struggle.",
-                                 { names.empty() ? std::string (light ? "Raise the kick and bass tracks 1 - 2 dB." : "Lower the kick and bass tracks 1 - 2 dB.")
-                                                 : std::string (light ? "Raise " : "Lower ") + joinNames (names) + " 1 - 2 dB." }, names });
+                                 { names0 (lowNames, light) }, lowNames });
+            }
+            else
+            {
+                // The two halves of the low end, each against the style: a lot of deep sub can hide a light punch in
+                // the 40 - 125 Hz average (and the other way round). Released songs spread widely down here (the 808's
+                // note moves it), so only clear outliers are named, the deep sub with the most room.
+                const double sub = deviation (kKickBassFrom, kSubTo), punch = deviation (kSubTo + 1, kKickBassTo - 1);
+                if (sub > 4.0 && sub - punch > 3.0)
+                    out.push_back ({ "sub-heavy", sub > 6.0 ? "warn" : "info", "bass", "Lots of deep sub (40 - 63 Hz)",
+                                     "40 - 63 Hz is " + fmt1 (sub) + " dB over what " + style.name + " usually has, while 80 - 125 Hz is "
+                                         + (std::abs (punch) < 1.5 ? std::string ("about where it usually is") : fmt1 (std::abs (punch)) + " dB " + (punch < 0.0 ? "under" : "over"))
+                                         + ". Deep sub is felt more than heard: phones, laptops and most speakers can't play it, but it still"
+                                           " uses up loudness, so the bass can sound smaller than in pro songs and the master won't get as loud.",
+                                     sub > 6.0 ? "Yes: it costs loudness and hides the bass you can hear." : "Only if the bass sounds smaller than in songs you compare with, or the master won't get loud.",
+                                     { "Lower " + lowWho + " 2 - 3 dB below 50 Hz (a low shelf), or cut under 25 - 30 Hz.",
+                                       "If the bass then needs weight, raise 80 - 120 Hz on it 1 - 2 dB, or add a little saturation so its harmonics carry it." }, lowNames });
+                if (punch < -3.0)
+                    out.push_back ({ "punch-light", punch < -5.0 ? "warn" : "info", "bass", "The bass punch is light (80 - 125 Hz)",
+                                     "80 - 125 Hz is " + fmt1 (-punch) + " dB under what " + style.name + " usually has. That's the part of the kick and the 808"
+                                         " that phones and car speakers play, so the bass sounds small there even when the deep sub is fine.",
+                                     punch < -5.0 ? "Yes: the bass disappears on small speakers." : "Only if the bass gets lost on phones or small speakers.",
+                                     { "Raise " + lowWho + " 1 - 2 dB around 100 Hz (a wide EQ bell), or add a little saturation to the 808 so its harmonics carry." }, lowNames });
+                else if (punch > 3.5)
+                    out.push_back ({ "punch-heavy", punch > 5.5 ? "warn" : "info", "bass", "Boomy bass (80 - 125 Hz)",
+                                     "80 - 125 Hz is " + fmt1 (punch) + " dB over what " + style.name + " usually has: the low end gets boomy and covers the kick's attack.",
+                                     punch > 5.5 ? "Yes: it muddies the whole low end." : "Only if the low end booms or the kick loses its click.",
+                                     { "Dip " + lowWho + " 1 - 2 dB around 100 Hz (a wide EQ bell), starting with the louder one." }, lowNames });
             }
             if (air < -3.5 || air > 3.5)
             {

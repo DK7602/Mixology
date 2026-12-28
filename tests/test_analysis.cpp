@@ -619,6 +619,56 @@ TEST_CASE ("Pro tone: released songs read as balanced against their style's targ
         CHECK (find (r, "bass-heavy") == nullptr);
         CHECK (find (r, "dull") == nullptr);
         CHECK (find (r, "bright") == nullptr);
+        CHECK (find (r, "sub-heavy") == nullptr);
+        CHECK (find (r, "punch-light") == nullptr);
+        CHECK (find (r, "punch-heavy") == nullptr);
+    }
+}
+
+TEST_CASE ("Analyze Mix: deep sub and punch are judged apart, so one can't hide the other", "[analysis][protone]")
+{
+    // 40 - 63 Hz and 80 - 125 Hz against the style each on its own: a heavy deep sub over a normal punch averages out in
+    // 40 - 125 Hz, and was missed before.
+    const auto s = styleOf ("hiphop.modern", 4.0, 1.5, 2.0);
+    auto shaped = [&s] (double subDb, double punchDb) {
+        std::array<double, 31> c {};
+        for (int b = 0; b < kBands; ++b)
+            c[static_cast<std::size_t> (b)] = Analysis::targetDb (s, bandHz (b)) + (b >= 3 && b <= 5 ? subDb : 0.0) + (b >= 6 && b <= 8 ? punchDb : 0.0);
+        return c;
+    };
+    {
+        const auto r = reportForCurve (s, shaped (7.0, -1.0));   // a deep 808, the part phones play a little light
+        const auto* sub = find (r, "sub-heavy");
+        REQUIRE (sub != nullptr);
+        CHECK (find (r, "bass-heavy") == nullptr);   // 40 - 125 Hz on average is inside the usual range
+        CHECK (find (r, "punch-light") == nullptr);
+        REQUIRE_FALSE (sub->steps.empty());
+        CHECK (sub->steps.front().find ("below 50 Hz") != std::string::npos);
+        CHECK (sub->steps.front().find ("808") != std::string::npos);   // the bass track is named
+        CHECK (mentions (sub, "808"));
+    }
+    {
+        const auto r = reportForCurve (s, shaped (1.0, -4.5));   // the 808's punch missing
+        CHECK (find (r, "punch-light") != nullptr);
+        CHECK (find (r, "bass-light") == nullptr);
+        CHECK (find (r, "sub-heavy") == nullptr);
+    }
+    {
+        const auto r = reportForCurve (s, shaped (-1.0, 5.0));   // boomy 80 - 125 Hz
+        CHECK (find (r, "punch-heavy") != nullptr);
+        CHECK (find (r, "bass-heavy") == nullptr);
+    }
+    {
+        const auto r = reportForCurve (s, shaped (6.0, 6.0));    // the whole low end heavy: said once, as before
+        CHECK (find (r, "bass-heavy") != nullptr);
+        CHECK (find (r, "sub-heavy") == nullptr);
+        CHECK (find (r, "punch-heavy") == nullptr);
+    }
+    {
+        const auto r = reportForCurve (s, shaped (-5.0, 0.0));   // little deep sub is common in released songs: no word
+        CHECK (find (r, "sub-heavy") == nullptr);
+        CHECK (find (r, "bass-light") == nullptr);
+        CHECK (find (r, "punch-light") == nullptr);
     }
 }
 
