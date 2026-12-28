@@ -1565,3 +1565,12 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       R&B, pop, EDM, rock, acoustic (folk + country + jazz averaged) in AutoMaster.cpp; genreVocalLevelDb trap / R&B -6.0
       (was -3.0 from the user's 13 songs), pop -6.5, EDM -10.5, rock -7.0, acoustic -7.0. test_stemeq's rule checks moved
       with it. Manual "Where the genre targets come from" (+ Claude Docs copy).
+    - Beta 47 (2026-12-28): Mixology 0.44.0 (5183e54, Build & Test green) + Masterology 0.47.0 (64bd934) + Voxology
+      0.80.0. Installer run 52384457666 (#58, "Beta 47", 0.47.0): Windows installer GREEN (artifact 18088825960); macOS
+      jobs still running / Voxology macOS cancelled (GitHub runners, as Beta 46).
+    - The user's newer master of the same song (V14, shared by the user; made with Beta 46, old targets), measured:
+      -10.5 LUFS (V1 -8.7; ReplayGain inside the middle half of 2010+ hip hop releases). Against the new
+      hiphop.modern / trap.hard808 targets: deep sub 40-63 +0.9 / -0.2 (V1 +1.6 / +0.5: fixed), punch 80-125 -1.9 / -1.5
+      (V1 -0.8), low mids 200-500 +2.8 / +3.8 (630 Hz +3.4 over the pros: the mud), 1-2.5 kHz -0.9 (V1 -2.7: better),
+      8-16 kHz -2.5 / -3.9 (V1 +0.1: darker; the old Masterology Air target -7 aimed there). Vocal in master
+      (measureStemLevels) -5.0 (V1 -6.6; pro rap -5.9, middle half -7.4 .. -5.0): fine with the new -6 norm.
