@@ -1597,3 +1597,7 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     Snare / hats / perc weights not changed yet (hats -9 vs released -12.5 rap / -19 pop: a later round). Tests:
     [punch] (pro-like kick and 808 quiet, each check fires, genre ranges, overlap like released songs is no fight);
     Balance tests' 808 moved to k808AtBalance (-6.8 dB fader) so they still test the vocal moves. 274 + 282 pass.
+    - CI: Mixology 0.45.0 (2f11271) and 0.46.0 (d3a9360) Build & Test green; Masterology 0.47.0 (64bd934) green incl.
+      ASan + UBSan. Beta 48 (run 52390193243, 0.48.0, Mixology 0.45.0): Windows GREEN (artifact 18088359530), then
+      cancelled for Beta 49. Beta 49 (run 52396243877, #60, "Beta 49", 0.49.0: Mixology 0.46.0 + Masterology 0.47.0 +
+      Voxology 0.80.0): Windows installer GREEN (artifact 18092253067); macOS jobs still running at the time of writing.
