@@ -1534,3 +1534,34 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     - Plan put to the user: Mixology targets from measured pro curves per genre (styles as small moves on top), vocal
       aims from MUSDB + MoisesDB; Masterology genre curves and vocal norm from pros; borrowed genres labelled
       (worship -> pop; modern afrobeats / amapiano -> rap + pop until real data).
+  - Round 3 (the user: "Yes fix the targets"): built. Mixology 0.44.0 + Masterology 0.47.0 (Voxology unchanged: its
+    vocal-over-beat target was already pro, -2.1 dB from MUSDB, matching MoisesDB rap -1.9).
+    - Mixology tone: dsp/src/ProTone.cpp + plugin/ui/protone.js, both written by tools/pro/py/make_tables.py (run:
+      python3 tools/pro/py/make_tables.py <scratch> <Mixology>; needs the scratch measurements: ab/features*.tsv,
+      ab/years.tsv, ab/discogs-train.tsv, val/*.tsv, moises/*results*.tsv; not committed, rebuildable with the tools).
+      AcousticBrainz releases from 2000 on (release year from each file's tags: originaldate, else date) when >= 40,
+      per Discogs genre / style; Bark -> 1/3 octave per song, median, minus the conversion's bias per band (MUSDB18 +
+      MoisesDB pop; for hip hop / trap / R&B / electronic / afro the MoisesDB rap + electronic songs, n=31, whose subs
+      sit differently; from 12.7 kHz up lossless MoisesDB only: MUSDB18 is AAC and stops at ~16 kHz), smoothed 1/4 1/2
+      1/4, lined up. 20 kHz band = 16 kHz + the direct 16 -> 20 kHz step (-10.7). 55 of 75 styles have their own
+      measured curve (sources listed in ProTone.cpp); the rest = genre curve + (old shape(style) - old shape(genre's
+      average style)). Worship = Pop, Afro = (Hip Hop + Pop) / 2, marked "borrowed". Analysis::targetDb reads them
+      (style, else genre + character, else the old formula for an unknown key); the Tone page's red line uses
+      proToneDb (clamped to the graph like the mix line). MixPlanner / toneAgainstStyle / Auto Mix all go through
+      targetDb, so nothing else changed.
+    - Mixology vocal: vocalTarget rap / pop / R&B / trap / gospel / worship / latin / afro -2.0, country / folk / jazz /
+      cinematic -2.5, rock -3.0, electronic -4.0 (were +0.5 ... +1.5, rock -1, cinematic -2).
+    - Checks (scratch abtool/check_advice.py): against the new targets the median MoisesDB rap / pop / rock and MUSDB
+      mixes get no tone advice (the old ones said bass-light -5 .. -8, harsh, muddy); MoisesDB electronic vs House still
+      "muddy / dull" (indie electronic, not club) and songwriter vs Folk "bright" (+3.8: AB's folk releases are darker
+      than MoisesDB's songwriter mixes). The user's Don 2026 V1: Hip Hop Modern lows +0.4 mud +2.2 (no advice), Trap
+      Hard 808 mud +3.3 ("muddy"); its extra ~+9 dB at 40 Hz averages out against -1..-2 at 80-100 Hz in the 40-125 Hz
+      check (a separate deep-sub check was judged too uncertain below 50 Hz to add).
+    - Tests (test_analysis.cpp [protone]): MoisesDB rap / rock / pop medians (direct, lossless) read balanced for 8
+      styles; a mix built to the old hiphop.modern curve reads bass-heavy; every style in mixstyles.js has a curve and
+      protone.js matches ProTone.cpp; vocal targets. 271 / 271 + 279 ctest pass locally.
+    - Masterology: genreTargetCurve from the same releases as analyseMix measures them (7 bands, Bark per Hz, bias from
+      MUSDB val + MoisesDB): trap / hip-hop {-4.6, 0.5, -0.2, 0.8, 0.0, -1.0, -3.8} (was {-5, 2, 0.5, 0, -0.5, -2.5, -7}),
+      R&B, pop, EDM, rock, acoustic (folk + country + jazz averaged) in AutoMaster.cpp; genreVocalLevelDb trap / R&B -6.0
+      (was -3.0 from the user's 13 songs), pop -6.5, EDM -10.5, rock -7.0, acoustic -7.0. test_stemeq's rule checks moved
+      with it. Manual "Where the genre targets come from" (+ Claude Docs copy).

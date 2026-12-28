@@ -5,6 +5,7 @@ import { el, box, icon, fmt, esc, clamp, Knob, Meter, select, graph, freqToX, mo
 import { knobFor, biquad, magnitudeDb, MODULE_NAMES } from "./proc.js";
 import { dawName, say } from "./daws.js";
 import { autoButton } from "./autobtn.js";
+import { proToneDb } from "./protone.js";
 
 function knobRow(host, defs, prefix, onChange) {
   host.innerHTML = "";
@@ -75,15 +76,8 @@ export function buildTone(root, app) {
   const autoLine = el("div", "proc-note", top, { left: "80px", top: "78px", width: "750px", fontSize: "15px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
   let mix = null;
 
-  // Genre target curves (dB vs a flat, tilted reference): bass weight, low-mid scoop, top sheen.
-  function target(f) {
-    const p = app.style;
-    const lf = Math.log2(f / 1000);
-    const bass = p.bass * Math.exp(-Math.pow(Math.log2(f / 55), 2) / 2.2);
-    const scoop = -p.scoop * Math.exp(-Math.pow(Math.log2(f / 350), 2) / 1.2);
-    const topEnd = p.air * clamp((lf - 2) / 3, 0, 1);
-    return 2 + bass + scoop + topEnd - 0.6 * lf;
-  }
+  // The style's target: the tone released songs of the style have (protone.js, measured), lined up like the mix.
+  const target = (f) => proToneDb(app.style, f);
 
   g.draw = (ctx, w, h) => {
     const grid = cssVar("--grid"), strong = cssVar("--grid-strong"), dim = cssVar("--text-dim");
@@ -114,7 +108,7 @@ export function buildTone(root, app) {
       ctx.save();
       ctx.strokeStyle = "#ff2a2a"; ctx.lineWidth = 3; ctx.shadowColor = "#ff2a2a"; ctx.shadowBlur = 12;
       ctx.beginPath();
-      for (let i = 0; i <= 200; i++) { const f = 20 * Math.pow(1000, i / 200); const x = L + (i / 200) * W, y = Y(target(f)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      for (let i = 0; i <= 200; i++) { const f = 20 * Math.pow(1000, i / 200); const x = L + (i / 200) * W, y = Y(clamp(target(f), -14, 14)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       ctx.stroke(); ctx.restore();
     }
     // What this module does to the tone (gold, around the 0 dB line).

@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.43.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.44.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -753,6 +753,24 @@ through the styles of the genre you're in.
 The style sets the Tone page's target curve and what Analyze Mix compares your mix with (tone, how loud the
 vocal sits). Its genre also sets the levels Balance and Auto Mix aim for. The style is saved with the
 project.
+
+**Where the targets come from.** Since version 0.44.0 the targets are measured on released songs, not guessed:
+- **Tone** (the Tone page's red line, Analyze Mix's tone advice, AUTO on the Tone page and Auto Mix): the typical
+  balance of released songs in the style, measured the way Mixology measures your mix. The numbers come from
+  AcousticBrainz's analysis of released recordings, sorted by their Discogs genre and style, using releases from 2000
+  on wherever there are enough. A style with enough songs of its own (Boom Bap, Pop Rap, every rock style, House,
+  Techno, Reggae...) has its own curve. The others use their genre's curve plus their own character (Lo-Fi's soft
+  top, Hard 808's extra weight). Worship borrows Pop's curve, and Afrobeats and Amapiano borrow Hip Hop and Pop
+  averaged until there are measured songs.
+- **Vocal level** (Analyze Mix, Balance and Auto Mix): where the vocals sit against the rest in released songs with
+  separate stems (MoisesDB, MUSDB18), measured the way Analyze Mix measures yours. They sit about 2 dB under the rest
+  in rap, pop and R&B, 2.5 dB under in singer-songwriter, country, folk and jazz, 3 dB in rock and 4 dB in electronic
+  songs. Your own setting ("sounds right / too loud / too quiet") still moves the vocal target as before.
+
+What changed: the older, hand-set targets asked for about 10 dB more deep sub (40-60 Hz), about 3 dB less mids and
+presence, and vocals 3-4 dB louder than released songs have. So Analyze Mix could call a finished pro song
+"bass-light" and Auto Mix set vocals too loud. A song you mixed with an earlier version may now hear "the low end is
+heavy", "muddy low mids" or "vocal too loud": that's the measured target talking.
 
 **One style for the whole song (Voxology, Mixology and Masterology).** The three plug-ins share this list of styles.
 Pick the style in any of them and the others in the project follow within a second (Mixology shows "Style: ...

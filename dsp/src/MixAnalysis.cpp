@@ -2,6 +2,7 @@
 
 #include "mixology/BridgeProtocol.h"
 #include "mixology/Pack.h"
+#include "mixology/ProTone.h"
 
 #include <algorithm>
 #include <cctype>
@@ -72,17 +73,19 @@ namespace mixology::mix
             return e;
         }
 
-        // How far above (+) or below (-) the rest of the mix the lead vocal usually sits, per genre (dB, measured
-        // as K-weighted loudness while the vocal sings). Vocal-led genres sit it forward; rock keeps it in the band.
+        // How far above (+) or below (-) the rest of the mix the vocals sit in released songs, per genre (dB, K-weighted
+        // loudness while the vocal sings, the middle value), measured the way Analyze Mix measures it on songs with
+        // stems: MoisesDB (240 songs: rap -1.9, pop -1.8, singer-songwriter -2.7, rock -2.8, electronic -3.9) and
+        // MUSDB18 (144, mostly rock / pop: -2.8). Genres without enough songs borrow the closest: trap, R&B and afro
+        // from rap and pop; gospel, worship and latin from pop; country, folk, jazz and cinematic from
+        // singer-songwriter. (Until v0.43 these were guesses 3 - 4 dB louder.)
         double vocalTarget (const std::string& styleKey)
         {
             const auto genre = styleKey.substr (0, styleKey.find ('.'));
-            if (genre == "rock") return -1.0;
-            if (genre == "cinematic") return -2.0;
-            if (genre == "electronic" || genre == "jazz") return 0.0;
-            if (genre == "trap" || genre == "afro") return 0.5;
-            if (genre == "pop" || genre == "country" || genre == "rnb" || genre == "folk") return 1.5;
-            return 1.0;   // hip hop, gospel, worship, latin
+            if (genre == "rock") return -3.0;
+            if (genre == "electronic") return -4.0;
+            if (genre == "country" || genre == "folk" || genre == "jazz" || genre == "cinematic") return -2.5;
+            return -2.0;   // hip hop, trap, R&B, pop, gospel, worship, latin, afro
         }
 
         // Left and right energy of a frame (from its level and balance), optionally after a fader.
@@ -579,11 +582,24 @@ namespace mixology::mix
 
     double Analysis::targetDb (const Style& s, double hz)
     {
+        // Measured on released songs (ProTone.h): the style's own curve, else its genre's moved by the style's own
+        // character (the old hand-set shape: bass bump at 55 Hz, low-mid scoop at 350 Hz, top sheen above 4 kHz, vs the
+        // genre's average style). An unknown style keeps the old hand-set curve.
         const double lf = std::log2 (hz / 1000.0);
-        const double bass = s.bass * std::exp (-std::pow (std::log2 (hz / 55.0), 2.0) / 2.2);
-        const double scoop = -s.scoop * std::exp (-std::pow (std::log2 (hz / 350.0), 2.0) / 1.2);
-        const double top = s.air * std::clamp ((lf - 2.0) / 3.0, 0.0, 1.0);
-        return 2.0 + bass + scoop + top - 0.6 * lf;
+        auto shape = [hz, lf] (double bass, double scoop, double air) {
+            return bass * std::exp (-std::pow (std::log2 (hz / 55.0), 2.0) / 2.2) - scoop * std::exp (-std::pow (std::log2 (hz / 350.0), 2.0) / 1.2)
+                   + air * std::clamp ((lf - 2.0) / 3.0, 0.0, 1.0);
+        };
+        auto at = [lf] (const std::array<float, 31>& db) {   // straight lines between the band centres (log frequency)
+            const double x = std::clamp (17.0 + 3.0 * lf, 0.0, 30.0);
+            const int i = std::min (static_cast<int> (x), 29);
+            const double t = x - i;
+            return db[static_cast<std::size_t> (i)] + (db[static_cast<std::size_t> (i + 1)] - db[static_cast<std::size_t> (i)]) * t;
+        };
+        if (const auto* own = proToneStyle (s.key)) return at (own->db);
+        if (const auto* g = proToneGenre (s.key.substr (0, s.key.find ('.'))))
+            return at (g->db) + shape (s.bass, s.scoop, s.air) - shape (g->bass, g->scoop, g->air);
+        return 2.0 + shape (s.bass, s.scoop, s.air) - 0.6 * lf;
     }
 
     Report Analysis::evaluate (const std::map<std::uint32_t, TrackSettings>& settings, const std::vector<std::string>& unheard) const

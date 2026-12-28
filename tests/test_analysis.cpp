@@ -9,6 +9,8 @@
 #include <cstdio>
 #include <fstream>
 #include <random>
+#include <regex>
+#include <sstream>
 #include <vector>
 
 using namespace mixology;
@@ -186,6 +188,7 @@ TEST_CASE ("Analysis: every band hears the same noise the same way at every samp
 
 #include "mixology/BridgeProtocol.h"
 #include "mixology/MixAnalysis.h"
+#include "mixology/ProTone.h"
 
 #include <algorithm>
 #include <functional>
@@ -555,6 +558,160 @@ TEST_CASE ("Analyze Mix: a mix that follows the style gets a calm word", "[analy
     CHECK (find (r, "bass-light") == nullptr);
     CHECK (find (r, "bass-heavy") == nullptr);
     CHECK (find (r, "headroom") == nullptr);
+}
+
+namespace
+{
+    /** A mix whose Stereo Out measures `curve` (the tone view: dB per band, tilted, lined up), heard for 150 moments. */
+    Report reportForCurve (const Style& s, const std::array<double, 31>& curve)
+    {
+        Analysis a;
+        a.begin (s);
+        for (int i = 0; i < 150; ++i)
+        {
+            Moment m;
+            m.tracks = { sample ("Kick", kickFrame()), sample ("808", bassFrame (2.0)), sample ("Lead Vox", vocalFrame (-8.0)) };
+            m.mix.silent = false;
+            for (int b = 0; b < kBands; ++b)
+                m.mix.bandDb[static_cast<std::size_t> (b)] = static_cast<float> (curve[static_cast<std::size_t> (b)] - 1.5 * std::log2 (bandHz (b) / 1000.0) - 20.0);
+            m.mix.loudness = -12.0f; m.mix.peakDb = -6.0f; m.mix.correlation = 0.8f;
+            a.add (m);
+        }
+        return a.evaluate ({});
+    }
+    Style styleOf (const std::string& key, double bass, double scoop, double air)
+    {
+        Style s;
+        s.key = key; s.name = key; s.bass = bass; s.scoop = scoop; s.air = air;
+        return s;
+    }
+    // Released songs measured directly (TrackAnalyzer on the Stereo Out of the stems added up, no conversion;
+    // tools/pro): the middle of the songs with stems in MoisesDB (lossless): 17 rap, 105 rock, 38 pop. Bands 3 - 29
+    // (40 Hz - 16 kHz), the range Analyze Mix lines up on.
+    constexpr std::array<double, 31> kProRap { -30, -30, -30, -7.2, -4.6, -0.6, 0.3, 1.4, -0.3, -1.1, 0.3, 0.5, 0.8, 1.5, 1.0, 1.8,
+                                               2.7, 2.0, 1.2, 1.5, 1.5, 1.7, 1.7, 0.6, -0.1, 0.1, 0.2, -0.3, -1.4, -5.2, -20 };
+    constexpr std::array<double, 31> kProRock { -30, -30, -30, -8.3, -3.3, -0.4, 1.6, 2.7, 1.7, 1.2, 1.8, 0.6, 0.2, 0.5, 1.9, 3.5,
+                                                2.8, 2.4, 2.1, 2.5, 2.5, 2.7, 2.2, 1.3, -0.3, -1.2, -1.8, -3.1, -6.1, -9.3, -20 };
+    constexpr std::array<double, 31> kProPop { -30, -30, -30, -6.6, -3.4, 0.2, 1.3, 2.2, 1.7, 2.1, 2.3, 3.7, 4.2, 3.3, 0.8, 2.2,
+                                               3.4, 2.2, 0.3, 0.6, -0.7, -1.1, -0.5, -0.6, -1.1, -2.5, -2.8, -1.9, -2.7, -7.3, -20 };
+}
+
+TEST_CASE ("Pro tone: released songs read as balanced against their style's target", "[analysis][protone]")
+{
+    // The targets come from thousands of releases (AcousticBrainz, converted from Bark bands); these songs were measured
+    // straight off the audio, so this checks the targets against a second, independent set of pro mixes.
+    struct Case { const std::array<double, 31>* curve; Style style; };
+    const Case cases[] = {
+        { &kProRap, styleOf ("hiphop.modern", 4.0, 1.5, 2.0) }, { &kProRap, styleOf ("hiphop.boombap", 3.0, 0.0, -1.0) },
+        { &kProRap, styleOf ("trap.hard808", 6.0, 2.0, 2.5) }, { &kProRap, styleOf ("trap.melodic", 5.0, 1.5, 2.5) },
+        { &kProRap, styleOf ("rnb.smooth", 3.5, 1.0, 1.5) },
+        { &kProRock, styleOf ("rock.alternative", 2.5, 1.0, 1.5) }, { &kProRock, styleOf ("rock.indie", 1.5, 0.5, 1.0) },
+        { &kProPop, styleOf ("pop.modern", 3.0, 1.5, 3.0) },
+    };
+    for (const auto& c : cases)
+    {
+        INFO (c.style.key);
+        const auto r = reportForCurve (c.style, *c.curve);
+        for (const auto& sg : r.suggestions) INFO (sg.id << ": " << sg.title);
+        CHECK (find (r, "mud") == nullptr);
+        CHECK (find (r, "harsh") == nullptr);
+        CHECK (find (r, "bass-light") == nullptr);
+        CHECK (find (r, "bass-heavy") == nullptr);
+        CHECK (find (r, "dull") == nullptr);
+        CHECK (find (r, "bright") == nullptr);
+    }
+}
+
+TEST_CASE ("Pro tone: a mix built to the old guessed curve now reads bass-heavy", "[analysis][protone]")
+{
+    // Until v0.43 Hip Hop - Modern Clean aimed for ~10 dB more 40 - 60 Hz and ~3 dB less mids than released songs have:
+    // a mix that followed it reads heavy in the low end now, and the released rap songs above read light against it.
+    const auto s = styleOf ("hiphop.modern", 4.0, 1.5, 2.0);
+    std::array<double, 31> old {};
+    for (int b = 0; b < kBands; ++b)
+    {
+        const double hz = bandHz (b), lf = std::log2 (hz / 1000.0);
+        old[static_cast<std::size_t> (b)] = 2.0 + 4.0 * std::exp (-std::pow (std::log2 (hz / 55.0), 2.0) / 2.2)
+                                            - 1.5 * std::exp (-std::pow (std::log2 (hz / 350.0), 2.0) / 1.2) + 2.0 * std::clamp ((lf - 2.0) / 3.0, 0.0, 1.0) - 0.6 * lf;
+    }
+    CHECK (find (reportForCurve (s, old), "bass-heavy") != nullptr);
+    const auto unknown = styleOf ("polka.classic", 4.0, 1.5, 2.0);   // an unknown style keeps the old curve
+    for (int b = 0; b < kBands; ++b) CHECK (Analysis::targetDb (unknown, bandHz (b)) == Catch::Approx (old[static_cast<std::size_t> (b)]).margin (1.0e-9));
+    CHECK (find (reportForCurve (unknown, kProRap), "bass-light") != nullptr);
+}
+
+TEST_CASE ("Pro tone: every style has a target, and the Tone page draws the same numbers", "[analysis][protone]")
+{
+    // protone.js (the Tone page's red line) and ProTone.cpp (Analyze Mix, Auto Mix) are written together by
+    // tools/pro/py/make_tables.py; this catches one being changed without the other.
+    auto readAll = [] (const std::string& path) {
+        std::ifstream f (path);
+        REQUIRE (f.good());
+        return std::string ((std::istreambuf_iterator<char> (f)), {});
+    };
+    const std::string dir = std::string (MIXOLOGY_TESTS_DIR) + "/../plugin/ui/";
+    const auto js = readAll (dir + "protone.js"), styles = readAll (dir + "mixstyles.js");
+    auto numbers = [] (const std::string& list) {
+        std::vector<double> v;
+        std::regex num (R"(-?\d+(\.\d+)?)");
+        for (std::sregex_iterator it (list.begin(), list.end(), num), end; it != end; ++it) v.push_back (std::stod (it->str()));
+        return v;
+    };
+    // Every style in the style list has a curve of its own.
+    std::regex genreRe (R"re(g\("([a-z]+)")re"), styleRe (R"re(\["([a-z0-9]+)", ")re");
+    std::string genre;
+    int count = 0;
+    std::istringstream lines (styles);
+    for (std::string line; std::getline (lines, line);)
+    {
+        std::smatch m;
+        if (std::regex_search (line, m, genreRe)) genre = m[1];
+        else if (std::regex_search (line, m, styleRe))
+        {
+            const auto key = genre + "." + std::string (m[1]);
+            INFO (key);
+            const auto* c = proToneStyle (key);
+            REQUIRE (c != nullptr);
+            ++count;
+            // ... and protone.js has the same numbers.
+            const auto at = js.find ("\"" + key + "\": [");
+            REQUIRE (at != std::string::npos);
+            const auto from = js.find ('[', at), to = js.find (']', from);
+            const auto v = numbers (js.substr (from, to - from));
+            REQUIRE (v.size() == 31);
+            for (int b = 0; b < 31; ++b) CHECK (v[static_cast<std::size_t> (b)] == Catch::Approx (c->db[static_cast<std::size_t> (b)]).margin (0.001));
+            // A curve is lined up on its 40 Hz - 16 kHz average, and Analyze Mix's target follows it.
+            double mean = 0.0;
+            for (int b = 3; b <= 29; ++b) mean += c->db[static_cast<std::size_t> (b)] / 27.0;
+            CHECK (std::abs (mean) < 0.06);
+            CHECK (Analysis::targetDb (styleOf (key, 0.0, 0.0, 0.0), bandHz (12)) == Catch::Approx (c->db[12]).margin (0.001));
+        }
+    }
+    CHECK (count == 75);
+    CHECK (proToneStyles().size() == 75u);
+    for (const char* g : { "hiphop", "trap", "rnb", "pop", "rock", "country", "gospel", "worship", "electronic", "latin", "afro", "jazz", "folk", "cinematic" })
+    {
+        INFO (g);
+        const auto* c = proToneGenre (g);
+        REQUIRE (c != nullptr);
+        const auto at = js.find (std::string ("  ") + g + ": { anchor: [");
+        REQUIRE (at != std::string::npos);
+        const auto from = js.find ("db: [", at) + 4, to = js.find (']', from);
+        const auto v = numbers (js.substr (from, to - from));
+        REQUIRE (v.size() == 31);
+        for (int b = 0; b < 31; ++b) CHECK (v[static_cast<std::size_t> (b)] == Catch::Approx (c->db[static_cast<std::size_t> (b)]).margin (0.001));
+    }
+}
+
+TEST_CASE ("Pro tone: vocal level targets come from released songs", "[analysis][protone]")
+{
+    // Vocal over the rest while it sings, the middle value of songs with stems (MoisesDB, MUSDB18).
+    CHECK (vocalTargetFor ("hiphop.modern") == -2.0);
+    CHECK (vocalTargetFor ("trap.hard808") == -2.0);
+    CHECK (vocalTargetFor ("pop.modern") == -2.0);
+    CHECK (vocalTargetFor ("rock.classic") == -3.0);
+    CHECK (vocalTargetFor ("electronic.house") == -4.0);
+    CHECK (vocalTargetFor ("folk.songwriter") == -2.5);
 }
 
 TEST_CASE ("Analyze Mix: the moments saved with the project give the same advice", "[analysis]")

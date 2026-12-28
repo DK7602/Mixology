@@ -12,6 +12,7 @@ add_library(mixology_dsp STATIC
     src/Fft.cpp
     src/LinkRegistry.cpp
     src/MixAnalysis.cpp
+    src/ProTone.cpp
     src/AutoAnalyze.cpp
     src/MixPlanner.cpp
     src/TrackCoach.cpp
