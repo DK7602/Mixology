@@ -1500,3 +1500,37 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
   (MoisesDB: 17 rap songs with stems; needs the user to fill music.ai/research's form again for a new 7-day link).
   Next: MoisesDB rap measured the same way -> Mixology vocalTarget (hip hop / trap / R&B), Masterology genreVocalLevelDb;
   then the user's bought pro songs (style tone curves: 808 / sub, mud, presence, loudness).
+  - Round 2 (same day; tools and how to rerun in tools/pro/README.md). Nothing in the plug-ins changed yet: findings
+    presented, waiting for the user's go-ahead.
+    - MoisesDB (240 songs with stems, research licence; the user's personal 7-day link, never committed): read straight
+      from the zip with range requests, stems added up per song, measured, audio deleted. Vocal vs beat (all vocals,
+      Mixology's measure) / vocal in master (Masterology's): rap n=17 -1.9 (20-80 % -4.0 .. -0.1) / -5.9 (-7.6 .. -4.5);
+      pop n=38 -1.8 / -6.6; singer-songwriter n=22 -3.3 / -7.1; electronic n=14 -3.9 / -10.5 (first 92 songs; the rest
+      were still running). Lead vocal alone sits ~0.3-0.5 dB lower than all vocals (rap -2.2). So, with MUSDB (-2.8 /
+      -6.4): the suite's vocal aims (Mixology hip hop +1.0, trap +0.5, pop +1.5; Masterology trap / R&B -3.0) are ~3 dB
+      louder than pro songs in every genre measured.
+    - AcousticBrainz (MediaEval Discogs labels; feature chunks train-01 + train-23 = 368k recordings, 228k with labels,
+      lossless or MP3 >= 160 kbps kept): median Bark-band tone per Discogs genre / style (hip hop n=12357, trap + crunk
+      225, R&B 2103, pop 15318, rock 104155, electronic 48341, country 3547, gospel 410, latin 3152, reggae / afro 4828,
+      jazz / blues 23050, folk 4940, score 7575). Bark -> Mixology's view checked against direct measurement on 141 MUSDB
+      mixes: bias < 1.5 dB from 50 Hz up (39 Hz band -8 dB: Bark's 0-50 Hz band can't place the deep sub), so the low end
+      is judged from direct measurements (MUSDB, MoisesDB) and from Bark like-for-like (the user's song through Essentia).
+    - Tone finding (direct, no conversion: MUSDB 144 mixes, MoisesDB rap / pop / songwriter / electronic): Mixology's
+      style targets are far from pro mixes. In Mixology's own tone view (lined up 40 Hz - 16 kHz) pro rap reads
+      39 Hz -7, 50 Hz -5, 62 Hz -1, 99 Hz +1.4, 250 Hz +0.5, 400 Hz-2.5 kHz +1.5 .. +2, 10 kHz 0, 16 kHz -5; hiphop.modern's
+      target reads +5.5, +5.7, +5.4, +3.9, -0.5, -1.1 .. -1.7, -2.0, -2.0 (trap.hard808 +7 down low). So the target asks
+      for ~10-12 dB more deep sub (40-50 Hz) and ~3 dB less mids / presence than pros: fed a pro song, Analyze Mix would
+      say "low end is light" (40-125 Hz ~-5), and often "muddy" / "harsh". The bass / scoop / air curve family can't fit
+      pros (best fits hit the grid's edges): pros are roughly flat 100 Hz - 5 kHz in this view and fall off above 10 kHz.
+    - The user's song (Don 2026 Mastered V1) vs pro rap, direct: ~+9 dB at 40 Hz (deep sub you feel, not hear; it eats
+      the master's loudness), -1 .. -2 dB at 80-100 Hz (the audible punch), +1.5 .. +2 dB at 250-630 Hz (mud), -2.5 ..
+      -4.5 dB at 1-2.5 kHz (presence / clarity). Matches what they heard (less clear, bass not as loud). Essentia
+      like-for-like vs AcousticBrainz hip hop agrees (low-mid +1.8, presence -2.1).
+    - Masterology's 7-band genre curves (Bark -> bands validated: bias <= 0.6 dB, Low End spread 3.7 dB) vs pros:
+      trap / hip hop pros Low End -6 (curve -5: about right), Bass +0.9 (curve 2.0), Presence -1.0 (-2.5), Air -4.2 / trap
+      -2.1 (-7.0: the curve aims ~3-5 dB darker on top than pros). Pop / rock close except Bass (pros -1 .. -0.8 vs
+      +1.5 / +1.0) and Air. The user's master measured exactly: Low End +0.3 vs the curve's -5 (why Auto-Master left
+      that much sub: not checked yet).
+    - Plan put to the user: Mixology targets from measured pro curves per genre (styles as small moves on top), vocal
+      aims from MUSDB + MoisesDB; Masterology genre curves and vocal norm from pros; borrowed genres labelled
+      (worship -> pop; modern afrobeats / amapiano -> rap + pop until real data).
