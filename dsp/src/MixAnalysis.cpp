@@ -1317,7 +1317,21 @@ namespace mixology::mix
                 const double aim = instrumentAimDb (style.key, Role::bass) - instrumentAimDb (style.key, Role::kick);
                 const double dev = gap - aim;
                 auto words = [] (double v) { return std::abs (v) < 0.5 ? std::string ("about as loud as") : fmt1 (std::abs (v)) + " dB " + (v > 0.0 ? "louder than" : "quieter than"); };
-                if (dev > 3.0)
+                // v0.49: with the whole mix's low end where released songs have it (or lighter), the 808 isn't too loud:
+                // the kick is too quiet (FIX IT then raises the kick, and the 808 goes down only as far as the low end allows).
+                const double lowNow = deviation (3, 8);
+                if (dev > 3.0 && lowNow <= 1.0)
+                {
+                    out.erase (std::remove_if (out.begin(), out.end(), [] (const Suggestion& s) { return s.id == "kick-quiet"; }), out.end());
+                    out.push_back ({ "bass-loud", dev > 6.0 ? "warn" : "info", "kick", "The kick is quiet next to the 808 / bass",
+                                     "The 808 / bass plays " + words (gap) + " the kick. In released " + style.name + " songs it is " + words (aim)
+                                     + " the kick. The whole mix's low end is " + (lowNow < -0.75 ? fmt1 (-lowNow) + " dB lighter than" : std::string ("about where it is in"))
+                                     + " released songs, so the 808 isn't too loud: the kick is too quiet to punch through it.",
+                                     dev > 6.0 ? "Yes: it's the biggest thing between your kick and its punch." : "Only if the kick doesn't punch through.",
+                                     { "Press FIX IT: the kick comes up (up to 4 dB); the 808 goes down only as far as keeps the low end full.",
+                                       "Or raise " + joinNames (kickNames) + " about " + fmt0 (std::min (4.0, dev - 1.0)) + " dB yourself." }, names });
+                }
+                else if (dev > 3.0)
                 {
                     // (Says what "The kick hides under the bass" would, and more: one point.)
                     out.erase (std::remove_if (out.begin(), out.end(), [] (const Suggestion& s) { return s.id == "kick-quiet"; }), out.end());

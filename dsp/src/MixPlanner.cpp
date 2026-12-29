@@ -124,6 +124,80 @@ namespace mixology::mix
 
         bool counts (const TrackReport& t) { return ! t.excluded && t.activity >= 0.03 && t.loudness > -100.0; }
 
+        /** v0.49: the mix's low end against the style (dB, + = more than released songs), as it would be with these
+            fader moves (dB per track, since Analyze Mix): 40 - 125 Hz and its punch, 80 - 125 Hz. Predicted from the
+            tracks' own spectra (what each adds to the mix over the time Mixology listened); channels without a Link
+            are taken as unchanged. Lined up like the tone check (on the mix's average 40 Hz - 16 kHz). */
+        struct LowEnd
+        {
+            bool valid = false;
+            double low = 0.0, punch = 0.0;
+        };
+
+        LowEnd lowEndAfter (const Report& r, const std::map<const TrackReport*, double>& moves)
+        {
+            LowEnd out;
+            if (! toneAgainstStyle (r).valid) return out;
+            std::vector<double> before (kBands, 0.0), after (kBands, 0.0);
+            for (const auto& t : r.tracks)
+            {
+                if (! counts (t) || t.reference || t.bands.size() < static_cast<std::size_t> (kBands)) continue;
+                const auto it = moves.find (&t);
+                const double g = toE (it != moves.end() ? it->second : 0.0);
+                for (int b = 0; b < kBands; ++b)
+                {
+                    const double e = toE (t.bands[static_cast<std::size_t> (b)]) * t.activity;
+                    before[static_cast<std::size_t> (b)] += e;
+                    after[static_cast<std::size_t> (b)] += e * g;
+                }
+            }
+            std::vector<double> d (kBands, 0.0);
+            double mean = 0.0;
+            for (int b = 3; b <= 29; ++b)
+            {
+                const auto i = static_cast<std::size_t> (b);
+                d[i] = before[i] > 1.0e-14 && after[i] > 1.0e-14 ? toDb (after[i]) - toDb (before[i]) : 0.0;
+                mean += d[i];
+            }
+            mean /= 27.0;
+            auto region = [&] (int from, int to) {
+                double s = 0.0;
+                for (int b = from; b <= to; ++b)
+                {
+                    const auto i = static_cast<std::size_t> (b);
+                    s += r.mixBands[i] - r.targetBands[i] + d[i] - mean;
+                }
+                return s / (to - from + 1);
+            };
+            out.valid = true;
+            out.low = region (3, 8);
+            out.punch = region (6, 8);
+            return out;
+        }
+
+        /** How far the bass / 808 may move (`wanted`, dB, the same for each of `basses`) and keep the mix's low end
+            where released songs have it: a cut never takes the low end under -0.5 dB (its punch under -1) against the
+            style, or lower at all when it is there already; a raise never takes it over +1.5 (punch +2). `others`: the
+            other tracks' moves (since Analyze Mix plus this plan's), `basses` start from theirs. Steps of 0.5 dB. */
+        double lowEndAllows (const Report& r, std::map<const TrackReport*, double> moves, const std::vector<const TrackReport*>& basses, double wanted,
+                             LowEnd* nowOut = nullptr)
+        {
+            const auto now = lowEndAfter (r, moves);
+            if (nowOut != nullptr) *nowOut = now;
+            if (! now.valid || std::abs (wanted) < 0.05) return wanted;
+            std::map<const TrackReport*, double> base;
+            for (const auto* b : basses) base[b] = moves.count (b) ? moves[b] : 0.0;
+            auto fits = [&] (double m) {
+                for (const auto* b : basses) moves[b] = base[b] + m;
+                const auto le = lowEndAfter (r, moves);
+                if (m < 0.0) return le.low >= std::min (now.low, -0.5) - 0.05 && le.punch >= std::min (now.punch, -1.0) - 0.05;
+                return le.low <= std::max (now.low, 1.5) + 0.05 && le.punch <= std::max (now.punch, 2.0) + 0.05;
+            };
+            for (double m = wanted; std::abs (m) >= 0.5; m -= std::copysign (0.5, wanted))
+                if (fits (m)) return m;
+            return 0.0;
+        }
+
         struct Lookup
         {
             std::map<std::uint32_t, const ChannelNow*> byHash;
@@ -292,6 +366,7 @@ namespace mixology::mix
                 bool viaBus = false;     // reaches the Stereo Out through the music group (moves go to its fader)
                 double e = 0.0;          // loudness energy of its tracks together
                 double move = 0.0;
+                double offDb = 0.0;      // step 1: how far it sits from the style's balance (dB)
                 std::vector<Member> members;
                 std::vector<std::string> why;
                 bool anyMovable() const { return std::any_of (members.begin(), members.end(), [] (const Member& m) { return movable (m.ch); }); }
@@ -369,11 +444,12 @@ namespace mixology::mix
             auto isInstrument = [&] (const Group& g) { return ! g.unheard && w.instruments.count (g.role) != 0; };
             auto isRest = [&] (const Group& g) { return g.unheard || (g.role != Role::vox && g.role != Role::adlibs); };
 
-            // A full drum kit on one track (no separate kick, snare or hats) is the drums: it weighs like a kick.
+            // A full drum kit on one track (no separate kick, snare or hats) is the drums: kick, snare and hats together,
+            // about 2 dB over the kick alone in released songs (snare -2.7, hats -12.5 against the kick).
             auto weightOf = [&] (Role role) {
                 if (role == Role::perc && ! groups.count (static_cast<int> (Role::kick)) && ! groups.count (static_cast<int> (Role::snare))
                     && ! groups.count (static_cast<int> (Role::hats)))
-                    return 0.0;
+                    return 2.0;
                 return w.instruments.at (role);
             };
             auto kindWords = [] (const Group& g) {
@@ -424,10 +500,57 @@ namespace mixology::mix
                         if (! isInstrument (g)) continue;
                         const double dev = g.level() - weightOf (g.role) - c;
                         if (std::abs (dev) <= 2.5) continue;
+                        g.offDb = dev;
                         g.move -= dev - std::copysign (1.0, dev);
                         g.why.push_back (kindWords (g) + (dev > 0.0 ? " sit " + fmt1 (dev) + " dB louder" : " sit " + fmt1 (-dev) + " dB quieter")
                                          + " against the rest of the band than " + r.style.name + " usually has");
                     }
+                }
+            }
+
+            // 1b. (v0.49) The whole mix's low end has the last word on the bass / 808: it moves only as far as keeps the
+            //     mix's low end (40 - 125 Hz, its punch 80 - 125 Hz) where released songs of the style have it. Against
+            //     the other instruments alone an 808 can read far too loud while the mix's low end is just right (the
+            //     drums or the rest are what's quiet, a drum track at the top of its fader): cutting it 6 dB then took
+            //     the beat out of the song.
+            if (auto bg = groups.find (static_cast<int> (Role::bass)); bg != groups.end() && std::abs (bg->second.move) > 0.05)
+            {
+                auto& g = bg->second;
+                std::map<const TrackReport*, double> moves;
+                std::vector<const TrackReport*> basses;
+                std::vector<std::string> names;
+                for (const auto& [k, x] : groups)
+                    for (const auto& m : x.members)
+                        if (m.track != nullptr)
+                        {
+                            moves[m.track] = toDb (m.e) - m.track->loudness + (k == static_cast<int> (Role::bass) ? 0.0 : x.move);
+                            if (k == static_cast<int> (Role::bass)) { basses.push_back (m.track); names.push_back (m.name); }
+                        }
+                LowEnd now;
+                const double allowed = lowEndAllows (r, moves, basses, g.move, &now);
+                if (now.valid && std::abs (allowed - g.move) > 0.4)
+                {
+                    const bool cut = g.move < 0.0;
+                    auto where = [&] (double v) {
+                        return std::abs (v) < 0.75 ? "where released " + r.style.name + " songs have it"
+                                                   : fmt1 (std::abs (v)) + " dB " + (v < 0.0 ? "lighter" : "fuller") + " than in released " + r.style.name + " songs";
+                    };
+                    const std::string them = joinNames (names);
+                    const std::string lowNow = where (now.low) + (std::abs (now.punch - now.low) > 1.5 ? " (its punch, 80 - 125 Hz, " + where (now.punch) + ")" : std::string());
+                    if (cut)
+                        plan.notes.push_back (them + " read " + fmt1 (g.offDb) + " dB loud against the rest of the band, but the whole mix's low end (40 - 125 Hz) is "
+                                              + lowNow + (std::abs (allowed) < 0.05 ? ": turning " + std::string (names.size() == 1 ? "it" : "them") + " down would thin out the beat, so Balance leaves "
+                                                                                        + (names.size() == 1 ? "it" : "them") + "."
+                                                                                      : ": Balance turns " + std::string (names.size() == 1 ? "it" : "them") + " down only " + fmt1 (-allowed) + " dB, so the beat keeps its weight.")
+                                              + " Next to " + (names.size() == 1 ? "it" : "them") + " the drums (or the other instruments) are what's quiet: bring those up.");
+                    else
+                        plan.notes.push_back (them + " read " + fmt1 (-g.offDb) + " dB quiet against the rest of the band, but the whole mix's low end (40 - 125 Hz) is " + lowNow
+                                              + (std::abs (allowed) < 0.05 ? ": more would make it boomy, so Balance leaves " + std::string (names.size() == 1 ? "it." : "them.")
+                                                                           : ": Balance brings " + std::string (names.size() == 1 ? "it" : "them") + " up only " + fmt1 (allowed) + " dB."));
+                    g.move = allowed;
+                    if (std::abs (allowed) < 0.05) g.why.clear();
+                    else
+                        for (auto& wy : g.why) wy += " (only part of the way: the mix's low end is " + where (now.low) + ")";
                 }
             }
 
@@ -3163,16 +3286,45 @@ namespace mixology::mix
                       + (aim < 0.0 ? "under" : "over") + " the kick)";
             }
             if (std::abs (move) < 0.5) return none ("The kick and the 808 already sit where released songs have them (faders moved since Mixology listened count).");
-            for (const auto* tr : who)
+            // v0.49: the 808 / bass moves only as far as keeps the whole mix's low end where released songs have it; the
+            // rest of a cut goes to the kick (up), since then it's the kick that's quiet, not the 808 that's loud.
+            double kickMove = 0.0;
+            if (id != "kick-low")
+            {
+                std::map<const TrackReport*, double> moves;
+                for (const auto& tr : r.tracks)
+                    if (counts (tr)) moves[&tr] = movedSince (look.of (tr));
+                LowEnd now;
+                const double allowed = lowEndAllows (r, moves, basses, move, &now);
+                if (now.valid && std::abs (allowed - move) > 0.4)
+                {
+                    if (move < 0.0 && ! kicks.empty())
+                    {
+                        kickMove = std::min (4.0, allowed - move);
+                        plan.notes.push_back ("The whole mix's low end is " + std::string (now.low < -0.75 ? "already light" : "where released songs have it")
+                                              + ", so the 808 / bass goes down " + (std::abs (allowed) < 0.05 ? std::string ("not at all") : "only " + fmt1 (-allowed) + " dB")
+                                              + " and the kick comes up " + fmt1 (kickMove) + " dB instead.");
+                    }
+                    else
+                        plan.notes.push_back (std::string ("The whole mix's low end would get ") + (move < 0.0 ? "thin" : "boomy") + ", so the 808 / bass moves "
+                                              + (std::abs (allowed) < 0.05 ? std::string ("not at all.") : "only " + fmt1 (std::abs (allowed)) + " dB."));
+                    move = allowed;
+                }
+            }
+            std::vector<std::pair<const TrackReport*, double>> moving;
+            for (const auto* tr : who) if (std::abs (move) >= 0.5) moving.push_back ({ tr, move });
+            for (const auto* tr : kicks) if (kickMove >= 0.5) moving.push_back ({ tr, kickMove });
+            if (moving.empty()) return none (plan.notes.empty() ? std::string ("Nothing to move.") : plan.notes.front());
+            for (const auto& [tr, trMove] : moving)
             {
                 const auto* ch = look.of (*tr);
-                if (! movable (ch)) { plan.notes.push_back (quoted (tr->name) + " is protected or its fader wasn't read: move it by " + signedDb (move) + " yourself."); continue; }
+                if (! movable (ch)) { plan.notes.push_back (quoted (tr->name) + " is protected or its fader wasn't read: move it by " + signedDb (trMove) + " yourself."); continue; }
                 Change c;
                 c.hash = ch->hash; c.name = tr->name; c.role = tr->role; c.kind = "level";
                 c.from = ch->faderDb;
-                c.wanted = std::min (c.from + move, kMaxFaderDb);
-                c.to = std::min (c.from + std::clamp (move, -kMaxMoveDb, kMaxMoveDb), kMaxFaderDb);
-                c.why = why;
+                c.wanted = std::min (c.from + trMove, kMaxFaderDb);
+                c.to = std::min (c.from + std::clamp (trMove, -kMaxMoveDb, kMaxMoveDb), kMaxFaderDb);
+                c.why = tr->role == Role::kick && id != "kick-low" ? "the kick is quiet next to the 808 / bass, and the mix's low end leaves no room to turn the 808 down" : why;
                 if (std::abs (c.to - c.from) >= 0.05) plan.changes.push_back (std::move (c));
             }
         }

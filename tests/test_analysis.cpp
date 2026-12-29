@@ -1428,7 +1428,7 @@ TEST_CASE ("Plans: room for Masterology reaches tracks that didn't play while An
     const auto p = makePlan (Tool::autoMix, r, channelsOf (tracks (0)), fullMix());
     REQUIRE (p.headroomChange.has_value());
     CHECK (p.headroomChange->fullMix);
-    CHECK (p.headroomDb == Catch::Approx (-15.7).margin (0.25));
+    CHECK (p.headroomDb == Catch::Approx (-16.2).margin (0.25));   // v0.49: the drums track weighs as a whole kit (+2 dB over a kick)
     for (const auto& c : p.changes) CHECK (c.name != "Vox Chorus 1");   // no fader of its own to forget
 }
 
@@ -1476,6 +1476,107 @@ TEST_CASE ("Plans: a full drum kit on one track weighs like the drums", "[plan]"
     const auto p = makePlan (Tool::balance, r, channelsOf (tracks (0)));
     const auto* d = change (p, "Drum Machine 01", "level");
     CHECK ((d == nullptr || std::abs (d->wanted - d->from) < 4.0));   // not pushed down like a shaker
+}
+
+TEST_CASE ("Analyze Mix: an 808 loud against a quiet kick, with the mix's low end just right, raises the kick", "[analysis][punch][fixit]")
+{
+    // v0.49: when the whole mix's low end is where released songs have it, the 808 isn't too loud: the kick is too quiet.
+    // The card says so, and its FIX IT brings the kick up instead of taking the beat's weight away.
+    Style wc;
+    wc.key = "hiphop.westcoast";
+    wc.name = "Hip Hop - West Coast";
+    auto tracksAt = [] (double kickDb, double padDb) {
+        return [=] (int) { return std::vector<TrackSample> {
+            sample ("Kick", kickFrame(), kickDb), sample ("808", bassFrame (3.0)), sample ("Keys", padFrame (padDb)), sample ("Pad", padFrame (padDb - 1.0)),
+            sample ("Hats", hatsFrame()), sample ("Lead Vox", vocalFrame (-11.0)) }; };
+    };
+    auto evaluate = [&] (double kickDb, double padDb) {
+        Analysis a;
+        a.begin (wc);
+        const auto tracks = tracksAt (kickDb, padDb);
+        for (int i = 0; i < 150; ++i) { Moment m; m.tracks = tracks (i); m.mix = mixOf (m.tracks); a.add (m); }
+        return a.evaluate ({});
+    };
+    const double padDb = -14.0;
+    const auto r = evaluate (-6.0, padDb);
+    const auto tone = toneAgainstStyle (r);
+    INFO ("low " << tone.low);
+    REQUIRE (tone.low <= 1.0);
+    const auto* s = find (r, "bass-loud");
+    REQUIRE (s != nullptr);
+    CHECK (s->title == "The kick is quiet next to the 808 / bass");
+    CHECK (s->steps.front().find ("Press FIX IT") == 0);
+    const auto p = makeFixPlan ("bass-loud", r, channelsOf (tracksAt (-6.0, padDb) (0)), MixNow {});
+    std::string what;
+    for (const auto& c : p.changes) what += c.name + " " + std::to_string (c.wanted - c.from) + "\n";
+    for (const auto& n : p.notes) what += n + "\n";
+    INFO (what);
+    const auto* kick = change (p, "Kick", "level");
+    REQUIRE (kick != nullptr);
+    CHECK (kick->wanted - kick->from >= 1.0);
+    CHECK (kick->wanted - kick->from <= 4.0);
+    const auto* b808 = change (p, "808", "level");
+    CHECK ((b808 == nullptr || b808->wanted - b808->from > -2.0));
+}
+
+TEST_CASE ("Plans: Balance doesn't thin out the beat to fix the 808 against the drums", "[plan][punch]")
+{
+    // The user's West Coast song (Beta 51): the drums on one track at the top of its fader, '808', 'Bass' and 'Bass Accent'
+    // reading far louder than released songs have them against the drums, but the whole mix's low end where released
+    // songs have it. Auto Mix turned all three down 6 dB and the beat nearly disappeared.
+    Style wc;
+    wc.key = "hiphop.westcoast";
+    wc.name = "Hip Hop - West Coast";
+    const auto kit = shaped ([] (int b) { return std::max ({ bump (b, 5, 2.0, -16.0), bump (b, 15, 2.0, -18.0), bump (b, 27, 2.5, -24.0) }); }, 14.0);
+    auto tracksAt = [&] (double bassDb) {
+        return [=] (int) { return std::vector<TrackSample> {
+            sample ("Drums Transition Groove Grabber", kit, 6.0),
+            sample ("808", bassFrame (3.0), bassDb), sample ("Bass", bassFrame (5.0), bassDb), sample ("Bass Accent", bassFrame (6.0), bassDb - 3.0),
+            sample ("Keys- Lead", padFrame (-16.0)), sample ("Pad", padFrame (-17.0)),
+            sample ("Strings- Lead", shaped ([] (int b) { return bump (b, 24, 4.0, -22.0); }, 6.0, 0.3)),
+            sample ("Option 2", vocalFrame (-11.0)) }; };
+    };
+    auto evaluate = [&] (double bassDb) {
+        Analysis a;
+        a.begin (wc);
+        const auto tracks = tracksAt (bassDb);
+        for (int i = 0; i < 150; ++i) { Moment m; m.tracks = tracks (i); m.mix = mixOf (m.tracks); a.add (m); }
+        return a.evaluate ({});
+    };
+    auto bassMoves = [] (const Plan& p) {   // the 808s against the keys (the whole band moving for the vocal doesn't count)
+        double most = 0.0;
+        for (const char* n : { "808", "Bass", "Bass Accent" })
+            if (const auto* c = change (p, n, "level")) most = std::min (most, c->wanted - c->from);
+        const auto* keys = change (p, "Keys- Lead", "level");
+        return most - (keys != nullptr ? keys->wanted - keys->from : 0.0);
+    };
+    double lean = 0.0;
+    {
+        const auto r = evaluate (lean);
+        REQUIRE (track (r, "Drums Transition Groove Grabber")->role == Role::perc);
+        const auto tone = toneAgainstStyle (r);
+        INFO ("low " << tone.low);
+        REQUIRE (tone.low < 1.0);   // the whole mix's low end: where released songs have it
+        for (auto tool : { Tool::balance, Tool::autoMix })
+        {
+            const auto p = makePlan (tool, r, channelsOf (tracksAt (lean) (0)));
+            INFO ("bass move " << bassMoves (p));
+            std::string notes;
+            for (const auto& n : p.notes) notes += n + "\n";
+            for (const auto& c : p.changes) notes += c.name + " " + c.kind + " " + std::to_string (c.wanted - c.from) + ": " + c.why + "\n";
+            INFO (notes);
+            CHECK (bassMoves (p) > -1.5);   // the beat keeps its weight (it was -6 on each)
+            CHECK (noted (p, "the beat"));
+        }
+    }
+    {
+        const auto r = evaluate (lean + 9.0);   // now the 808s are what's loud: the low end is heavy
+        const auto tone = toneAgainstStyle (r);
+        INFO ("low " << tone.low);
+        REQUIRE (tone.low > 3.0);
+        const auto p = makePlan (Tool::balance, r, channelsOf (tracksAt (lean + 9.0) (0)));
+        CHECK (bassMoves (p) < -3.0);   // still turned down
+    }
 }
 
 TEST_CASE ("Plans: Stereo Architect doesn't trust pans the mix contradicts", "[plan]")

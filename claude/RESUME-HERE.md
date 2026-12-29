@@ -1649,3 +1649,32 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       band goes 20 Hz - 20 kHz and any shape, so move bands; 70/100/120 are within one octave, one bell ~95 Hz Q ~0.8
       covers it. Not adding bands (locked look; param layout).
     - Beta 51 (run 52416626986, Mixology 0.48.0 at 8f43bd9): Windows installer artifact 18102545576 green; Beta 50 (0.47) cancelled. CI green on 8f43bd9.
+  - Round 8 (2026-12-29, the user with Beta 51, video of Auto Mix: "Im struggling to trust mixology. I applied these
+    changes and the music almost disappeared and the vocals were all you could really hear. I still dont notice the
+    808s and the kick isnt any more punchy"). The plan: '808' -0.9 -> -6.9, 'Bass' +4.3 -> -1.7, 'Bass Accent' +2.7 ->
+    -3.4 (all "limited" at 6 dB; "the bass / 808 sit 9.6 dB louder against the rest of the band"), keys / synths /
+    percussion +2.2, vocals 'Option 2' / 'Option 2.1' -2.2 (vocal +4.6 vs aim +0.2). Drums = one track 'Drums
+    Transition Groove Grabber' (perc, whole kit) at the top of its fader (+6), so it couldn't come up: the bass took
+    all of it. No kick track of its own (the kick checks can't reach it). Cause: 0.46's bass weight (-5.5 vs the kick,
+    17 MoisesDB rap songs, mostly bass guitar) with no check against the whole mix's tone (their V14 bounce: low end
+    fine, punch -1.5 .. -1.9).
+    Mixology 0.49.0:
+    - lowEndAfter (report, moves per TrackReport*): the mix's 40 - 125 Hz and 80 - 125 Hz vs the style after fader
+      moves, predicted from t.bands x activity (Linked tracks; unlinked taken as unchanged), lined up like the tone
+      check (minus the mean change over bands 3 - 29). lowEndAllows: steps the bass move toward 0 by 0.5 until a cut
+      keeps low >= min(now, -0.5) and punch >= min(now, -1.0), a raise low <= max(now, 1.5), punch <= max(now, 2.0).
+    - planBalance step 1b: the bass group's step-1 move goes through lowEndAllows (since + every other group's
+      move); held back -> note ("read X dB loud ... the whole mix's low end is where released ... songs have it: turning
+      them down would thin out the beat ... the drums (or the other instruments) are what's quiet") and its why cleared
+      or marked "only part of the way". Group::offDb keeps step 1's deviation for the note.
+    - Whole kit on one track weighs +2.0 (was 0): kick + snare (-2.7) + hats (-12.5) ~ +2 dB over the kick alone.
+      Headroom test value -15.7 -> -16.2 because of it.
+    - makeFixPlan kick-quiet / bass-loud / bass-quiet: the bass move goes through lowEndAllows; the rest of a cut
+      raises the kick (min 4 dB) with a note.
+    - Analysis 808-vs-kick: dev > 3 with deviation(3, 8) <= +1 -> same id "bass-loud", title "The kick is quiet next to
+      the 808 / bass", icon kick, steps "Press FIX IT: the kick comes up (up to 4 dB) ...".
+    - Tests: "Plans: Balance doesn't thin out the beat ..." (the user's layout; without the guard the 808s drop 4.4 dB
+      more than the band, with it < 1.5; a heavy low end (+5.6) still cuts them) and "Analyze Mix: an 808 loud against
+      a quiet kick ... raises the kick" (FIX IT: kick +4, 808 untouched). 280 pass.
+    - Told the user: undo that Auto Mix in the History; their kick lives inside the drum track, so kick checks can't
+      reach it (a separate kick track with Link + role kick would let them).
