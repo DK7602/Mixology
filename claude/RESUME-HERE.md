@@ -1685,3 +1685,4 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     calm GOOD TO KNOW, NEED "No. Your master is fine." (tip() is blue only for answers starting "No"; "Not for the
     master" showed red), steps for exporting the unmastered mix only. Not in Beta 52: rides the next beta. Their Stereo
     Out Pre section shows Low-Cut 150 Hz (on/off unknown): asked them to check it, it would gut the 808 and kick.
+    - The user: the Stereo Out's Low-Cut is OFF (not the cause). Left: their drums on one track at +6, kick inside it.
