@@ -188,6 +188,7 @@ TEST_CASE ("Analysis: every band hears the same noise the same way at every samp
 
 #include "mixology/BridgeProtocol.h"
 #include "mixology/MixAnalysis.h"
+#include "mixology/MixPlanner.h"
 #include "mixology/ProTone.h"
 
 #include <algorithm>
@@ -453,7 +454,7 @@ TEST_CASE ("Analyze Mix: the kick and 808 against released songs (punch)", "[ana
             INFO (id);
             CHECK (find (r, id) == nullptr);
         }
-        CHECK (find (r, "kick-quiet") != nullptr);   // buried under the bass: said in every genre
+        CHECK ((find (r, "kick-quiet") != nullptr || find (r, "bass-loud") != nullptr));   // buried under the bass: said in every genre
     }
     SECTION ("each genre's own range: where a kick starts to be low for rap is still usual for pop")
     {
@@ -486,6 +487,47 @@ TEST_CASE ("Analyze Mix: kick and 808 sharing the low end like released songs is
     REQUIRE (overlap < 0.75);
     auto r = listen ([&] (int) { return std::vector<TrackSample> { sample ("Kick", kick), sample ("808", b808, k808AtBalance), sample ("Lead Vox", vocalFrame()) }; }).evaluate ({});
     CHECK (find (r, "kick-bass") == nullptr);
+}
+
+TEST_CASE ("Analyze Mix: a track that cancels itself in mono, said in plain words with its FIX IT", "[analysis][phase]")
+{
+    // A choir whose sides work against each other (correlation -0.8: width 0.9 in the test frames).
+    const auto choir = shaped ([] (int b) { return bump (b, 18, 5.0, -24.0); }, 8.0, 0.9);
+    auto r = listen ([&] (int) { return std::vector<TrackSample> { sample ("Kick", kickFrame()), sample ("Choir- Verse", choir), sample ("Lead Vox", vocalFrame()) }; }).evaluate ({});
+    const auto* s = find (r, "phase");
+    REQUIRE (s != nullptr);
+    CHECK (s->title == "'Choir- Verse' cancels itself in mono");
+    CHECK (s->text.find ("phones, Bluetooth speakers and club systems") != std::string::npos);
+    CHECK (s->text.find ("correlation -0.8") != std::string::npos);
+    REQUIRE (s->steps.size() == 3);
+    CHECK (s->steps[0].find ("Press FIX IT") == 0);
+    CHECK (s->steps[1].find ("MONO CHECK") != std::string::npos);
+    CHECK (mentions (s, "Choir- Verse"));
+}
+
+TEST_CASE ("Analyze Mix: the 808 against the kick, as released songs have it", "[analysis][punch]")
+{
+    // Hip hop: released rap songs sit the 808 about 5.5 dB under the kick (Balance's aim); Mixology used to aim 1 dB over.
+    auto at = [] (double fader808) {
+        return listen ([=] (int) { return std::vector<TrackSample> { sample ("Kick", kickFrame()), sample ("808", bassFrame(), fader808), sample ("Lead Vox", vocalFrame()) }; }).evaluate ({});
+    };
+    {
+        const auto r = at (0.0);   // the 808 1.3 dB over the kick: what the old aim made
+        const auto* s = find (r, "bass-loud");
+        REQUIRE (s != nullptr);
+        CHECK (s->kind == "warn");
+        CHECK (s->steps.front().find ("Open Balance") == 0);
+        CHECK (find (r, "kick-quiet") == nullptr);   // one point says it
+    }
+    {
+        const auto r = at (k808AtBalance);   // where released songs have it
+        CHECK (find (r, "bass-loud") == nullptr);
+        CHECK (find (r, "bass-quiet") == nullptr);
+    }
+    CHECK (find (at (k808AtBalance - 6.0), "bass-quiet") != nullptr);
+    CHECK (instrumentAimDb ("hiphop.westcoast", Role::bass) == -5.5);
+    CHECK (instrumentAimDb ("trap.hard808", Role::bass) == -4.0);
+    CHECK (instrumentAimDb ("pop.modern", Role::bass) == -2.5);
 }
 
 TEST_CASE ("Analyze Mix: vocal level against the beat", "[analysis]")

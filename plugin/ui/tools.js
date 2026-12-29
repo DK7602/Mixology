@@ -81,7 +81,7 @@ export async function openToolSheet(app, tool) {
   $("sheet-title").textContent = plan.title.toUpperCase();
 
   const picked = new Set(plan.changes.map((_, i) => i));
-  let allowBig = false, lastSerial = null, waiting = false, headroomOn = false, reopenAfter = null;
+  let allowBig = false, appliedAllowBig = false, lastSerial = null, waiting = false, headroomOn = false, reopenAfter = null;
   // The same tool again with a fresh plan, unless you closed this sheet or opened another one meanwhile.
   const reopen = () => { if (!stillOpen(me)) return; openTool = null; openToolSheet(app, tool); };
 
@@ -252,6 +252,7 @@ export async function openToolSheet(app, tool) {
     if (res && res.ok) {
       const a = app.bridge && app.bridge.apply;
       lastSerial = a ? a.serial : null;
+      appliedAllowBig = allowBig;
       applyBtn.dataset.done = "1";
     }
     refresh();
@@ -270,13 +271,16 @@ export async function openToolSheet(app, tool) {
   const tick = (b, on) => { if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = on ? icon("check", 'stroke-width="3"') : ""; } };
   function refresh() {
     if (!stillOpen(me)) { openTool = null; return; }
+    const appliedNow = applyBtn.dataset.done === "1";
     for (const { c, i, box, val } of rows) {
       const on = picked.has(i);
       tick(box, on);
-      const to = c.kind === "level" && allowBig ? c.wanted : c.to;
-      val.innerHTML = `<span style="color:var(--text-dim);white-space:nowrap">${esc(valueText(c, c.from, "from"))} →</span> <b style="color:${on ? "var(--text)" : "var(--text-dim)"};white-space:nowrap">${esc(valueText(c, to, "to"))}</b>`
+      const to = c.kind === "level" && (allowBig || appliedAllowBig) ? c.wanted : c.to;
+      // v0.47: once applied, each change it made says so (the list used to look as if nothing had happened).
+      if (appliedNow && on) val.innerHTML = `<b style="color:var(--green);white-space:nowrap">✓ ${esc(valueText(c, to, "to"))}</b> <span style="color:var(--green);font-size:15px">done</span>`;
+      else val.innerHTML = `<span style="color:var(--text-dim);white-space:nowrap">${esc(valueText(c, c.from, "from"))} →</span> <b style="color:${on ? "var(--text)" : "var(--text-dim)"};white-space:nowrap">${esc(valueText(c, to, "to"))}</b>`
         + (c.big ? ` <span style="color:var(--amber);font-size:15px" title="The whole move is ${fmt.db(c.wanted - c.from)}">${allowBig ? "" : "(limited)"}</span>` : "");
-      val.style.opacity = on ? "1" : "0.5";
+      val.style.opacity = on || appliedNow ? "1" : "0.5";
     }
     allBtn.textContent = picked.size === plan.changes.length ? "Untick all" : "Tick all";
     if (bigBtn) {
@@ -294,7 +298,7 @@ export async function openToolSheet(app, tool) {
     if (a.active) status.innerHTML = `<span style="color:var(--cyan)">${esc(a.what)}: ${a.done} of ${a.total} channels…</span> Mixology steps through ${dn}'s channels and comes back.`;
     else if (done && lastSerial !== null && a.serial !== lastSerial && a.message) {
       status.innerHTML = `<span style="color:var(--green)">${esc(a.message)}</span>` + (a.notes && a.notes.length ? `<br>${a.notes.slice(0, 3).map(esc).join("<br>")}` : "");
-    } else if (done) status.innerHTML = `<span style="color:var(--green)">Applied.</span> Listen, then keep it or press Undo.`;
+    } else if (done) status.innerHTML = `<span style="color:var(--green)">Applied: the ticked changes are in (✓ done).</span> Play the song for about 20 seconds so Mixology hears the new balance; open this tool again after that for anything left.`;
     else status.textContent = plan.changes.length || plan.headroomDb < 0 ? "Nothing changes until you press Apply. Protected channels are never touched." : "";
     if (reopenAfter !== null) status.innerHTML = `<span style="color:var(--cyan)">Undoing…</span> the list comes back fresh when ${dn} has the faders back.`;
     undoBtn.style.display = a.canUndo && reopenAfter === null ? "" : "none";

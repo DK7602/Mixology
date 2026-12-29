@@ -76,6 +76,7 @@ namespace mixology::proc
         revOn, dlyOn, choOn, phaOn, hallOn, roomOn, spxOn,
         // v0.30 (Beta 22): later additions go after the space layers, so earlier indices never move
         eqDyn,     // EQ Dynamic: 0 = a normal EQ; up to 100 % = each band moves only while its part of the sound pushes out
+        stFlip,    // v0.47 Stereo: flip the right side's polarity (a track whose left and right work against each other)
         count
     };
     enum class SpaceType : int { reverb = 0, delay = 1, chorus = 2, phaser = 3, hall = 4, room = 5, special = 6 };

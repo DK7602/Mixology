@@ -3015,6 +3015,13 @@ namespace mixology::mix
         return plan;
     }
 
+    double instrumentAimDb (const std::string& styleKey, Role role)
+    {
+        const auto w = weightsFor (styleKey);
+        const auto it = w.instruments.find (role);
+        return it == w.instruments.end() ? 0.0 : it->second;
+    }
+
     std::optional<Tool> toolFromKey (const std::string& k)
     {
         for (auto t : { Tool::autoMix, Tool::balance, Tool::stereo, Tool::cleanUp, Tool::pocket, Tool::polish })

@@ -232,6 +232,12 @@ export function buildStereo(root, app) {
   const corrLab = el("div", "", centre, { position: "absolute", left: "30px", right: "30px", top: "726px", display: "flex", justifyContent: "space-between", fontSize: "26px", fontWeight: "500" });
   corrLab.innerHTML = "<span>−1</span><span>0</span><span>+1</span>";
   const corrText = el("div", "", centre, { position: "absolute", left: "0", right: "0", top: "772px", textAlign: "center", fontSize: "19px", color: "var(--text-dim)" });
+  // v0.47 Flip right side (a track whose left and right work against each other): the Mix Assistant's FIX IT sets it too.
+  const flipChip = el("div", "chip", centre, { position: "absolute", left: "50%", top: "800px", transform: "translateX(-50%)", display: "none" });
+  flipChip.title = "FLIP RIGHT SIDE: turns this track's right side over, so a track whose left and right work against each other (it cancels in mono: correlation under 0) plays together again. Check with MONO CHECK.";
+  flipChip.addEventListener("click", () => {
+    proc.set("st_flip", proc.get("st_flip") >= 0.5 ? 0 : 1);   // (it switches Stereo Width on: it works inside it)
+  });
 
   const right = el("div", "panel", root, box(1070, 0, 342, 842));
   proc.powerButton(right, 22, 16, () => "width");
@@ -252,6 +258,10 @@ export function buildStereo(root, app) {
     scopeNote.textContent = proc.mono ? "Scope: the full mix as it really is (you hear it in mono)" : "Scope: the full mix";
     list.buttons.find((b) => b.dataset.id === "mono").classList.toggle("active", proc.mono);
     const mono = proc.key !== "mix" && proc.channels === 1;
+    const flipped = proc.get("st_flip") >= 0.5;
+    flipChip.style.display = proc.key !== "mix" && !mono ? "block" : "none";
+    flipChip.textContent = flipped ? "Right side flipped" : "Flip right side";
+    flipChip.classList.toggle("on", flipped);
     if (auto.show(note, { wrap: true })) { note.style.color = ""; shownMono = "auto"; }   // AUTO's line
     else if (mono) { note.textContent = `'${proc.name}' is a mono track: width does nothing here (pan it instead).`; note.style.color = "var(--amber)"; shownMono = "track"; }
     else if (shownMono === "track" || shownMono === "auto") shownMono = null;

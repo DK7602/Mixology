@@ -863,9 +863,12 @@ namespace mixology::proc
             sideAp2.k = midAp2.k = design (Shape::allPass, hx, 0.0, kButterworth, rate);
         }
         const double width = v (stWidth) / 100.0, lo = v (stLow) / 100.0, mid = v (stMid) / 100.0, hi = v (stHigh) / 100.0;
+        // Flip Right Side: a track whose left and right work against each other (they cancel in mono) gets its right
+        // side's polarity turned over first, so both sides work together; the width controls then act as usual.
+        const double rSign = v (stFlip) > 0.5 ? -1.0 : 1.0;
         for (int i = 0; i < n; ++i)
         {
-            const double l = work[0][ix (i)], r = work[1][ix (i)];
+            const double l = work[0][ix (i)], r = rSign * work[1][ix (i)];
             // Side in three Linkwitz-Riley bands (they add back up to an all-pass); the mid goes through the
             // same all-pass, so at equal widths left and right only see a phase shift, the same on both.
             const double s = 0.5 * (l - r);

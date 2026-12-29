@@ -1601,3 +1601,30 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       ASan + UBSan. Beta 48 (run 52390193243, 0.48.0, Mixology 0.45.0): Windows GREEN (artifact 18088359530), then
       cancelled for Beta 49. Beta 49 (run 52396243877, #60, "Beta 49", 0.49.0: Mixology 0.46.0 + Masterology 0.47.0 +
       Voxology 0.80.0): Windows installer GREEN (artifact 18092253067); macOS jobs still running at the time of writing.
+  - Round 6 (2026-12-29, the user in Cubase with Beta 49): (a) the phase card "A track is out of phase" ('Choir- Verse')
+    meant nothing to them: "why cant I get better instructions or a auto fix?" -> "Build the FIX IT". (b) "its on west
+    coast hip hop and it hasnt recommedned any changes for the kick or 808". (c) Balance screenshot: "when i apply the
+    suggestions are staying in place as if i didnt hit apply"; it showed 17 changes, the vocal aimed at "your setting
+    -8.7 dB" (vocal -7.5, the band +4.6 for the same loudness).
+    Mixology 0.47.0:
+    - proc::stFlip ("st_flip", Flip Right Side, toggle) appended after eqDyn (kProcSlots 192, no layout bump; an older
+      Link's procCount is lower, so readProc fails for it: update the whole suite together). ProcChain::stereo flips the
+      right side before the M/S width. Stereo page: a chip under the correlation meter (tracks only, stereo). Rack:
+      "Flip Right" value. procspec.js in step.
+    - Phase card in plain words ("'X' cancels itself in mono", what / why / FIX IT / MONO CHECK / widener). FIX IT
+      (sheets.js) -> bridgeCommand "fixPhase" {tracks}: BridgeHub builds a one-change plan per track (stOn 1, stFlip
+      toggled from what the Link has), applyCurrentPlan: History + planUndo. Mock knows it.
+    - (b): the 808-vs-kick level lived only inside Balance, so nothing said it. New point "bass-loud" (> +3 dB over
+      Balance's aim, warn > +6; removes "kick-quiet") / "bass-quiet" (< -4.5): kick and bass track loudness vs
+      instrumentAimDb (new in MixPlanner.h); toolForPoint maps bass-loud / bass-quiet / kick-low -> balance. Whether
+      their kick and 808 are on their own Linked tracks with the right roles is not known yet (asked).
+    - (c): the vocal setting is an offset from the style's vocal level; v0.44 lowered those 2 - 4 dB, so an offset set
+      before (pressing "Too loud" against the old +1 dB) now stacked: the user's aim read -8.7. Prefs now save
+      vocalTargets=2; prefs without it get offset += vocalTargetBefore044 - vocalTargetFor (hip hop +3) for the
+      whole vocal and every per-track offset. (Someone who set it in Beta 47-49, 0.44-0.46, gets moved too: those were
+      out for under a day.) The Balance window after Apply now marks each applied row "✓ <new value> done" and says to
+      play the song ~20 s before opening it again (the rows used to stay exactly as before Apply).
+    - Tests: [phase] card text, [proc] flip (L = -R -> full in mono, each side as loud), [punch] 808 vs kick
+      (old +1.3 dB 808 = warn, k808AtBalance = none, -6 dB = bass-quiet, aims). 276 + 285 pass; plug-in compiled on
+      Linux against JUCE (apt: libasound2-dev libcurl4-openssl-dev libfreetype-dev libx11/xcomposite/xcursor/xext/
+      xinerama/xrandr/xrender-dev libgl-dev libgtk-3-dev libwebkit2gtk-4.1-dev; build dir scratch mix-plug).

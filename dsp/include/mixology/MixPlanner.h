@@ -122,6 +122,9 @@ namespace mixology::mix
     const char* toolKey (Tool);
     const char* toolName (Tool);
     std::optional<Tool> toolFromKey (const std::string&);
+    /** Balance's aim for a kind of instrument against the kick in a style's genre (dB, K-weighted while it plays):
+        the bass / 808 is measured on released songs (rap -5.5, trap -4, pop and electronic -2.5). */
+    double instrumentAimDb (const std::string& styleKey, Role role);
 
     struct Change
     {

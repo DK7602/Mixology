@@ -256,6 +256,8 @@ namespace mixology::mix
 
     /** Where the style wants the lead vocal against the rest of the mix (dB). */
     double vocalTargetFor (const std::string& styleKey);
+    /** The style's vocal level before v0.44 (hand-set, 3 - 4 dB louder): to carry over a vocal setting saved then. */
+    double vocalTargetBefore044 (const std::string& styleKey);
 
     /** The mix's tone against the style's target, by region (dB, + = more than the style): what Polish's Tone
         Balance works from, and what Mixology hands to Masterology. */

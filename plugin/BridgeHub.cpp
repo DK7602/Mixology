@@ -153,7 +153,8 @@ namespace
     // The smart tool that fixes a Mix Assistant point (the interface's tool ids): "" = none does (advice only).
     const char* toolForPoint (const std::string& id)
     {
-        if (id == "vocal-low" || id == "vocal-high" || id == "kick-quiet" || id == "headroom") return "balance";
+        if (id == "vocal-low" || id == "vocal-high" || id == "kick-quiet" || id == "kick-low" || id == "bass-loud" || id == "bass-quiet" || id == "headroom")
+            return "balance";
         if (id == "vocal-pocket") return "pocket";
         if (id == "mud" || id == "highpass") return "clean";
         if (id == "harsh" || id == "low-wide") return "polish";
@@ -436,6 +437,19 @@ void BridgeHub::timerCallback()
                 kv.set (item.upToFirstOccurrenceOf ("=", false, false).trim(), item.fromFirstOccurrenceOf ("=", false, false).trim());
             vocalOffset = juce::jlimit (-24.0, 24.0, kv["vocalOffset"].getDoubleValue());
             vocalFromYou = kv["vocalFromYou"] == "1";
+            // Your vocal setting is a step from the style's vocal level. v0.44 moved those levels down 2 - 4 dB (measured
+            // on released songs), so a setting saved before (no "vocalTargets" yet) moves up by the same step: the vocal
+            // you chose stays where you chose it, instead of the new level and your old step both pulling it down.
+            if (! kv.containsKey ("vocalTargets"))
+            {
+                const auto key = report.valid ? report.style.key : autoStyle.key;   // (the style the vocal was set for)
+                const double carry = mixology::mix::vocalTargetBefore044 (key) - mixology::mix::vocalTargetFor (key);
+                if (vocalFromYou) vocalOffset = juce::jlimit (-24.0, 24.0, vocalOffset + carry);
+                bool moved = false;
+                for (auto& [hash, ts] : trackSettings)
+                    if (ts.vocalOffset) { ts.vocalOffset = juce::jlimit (-24.0, 24.0, *ts.vocalOffset + carry); moved = true; }
+                if (moved) cacheTrackSettings();
+            }
             autoAnalyze = kv["autoAnalyze"] == "1";
             analysis.setVocalOffset (vocalOffset, vocalFromYou);
             reevaluate();
@@ -795,7 +809,7 @@ void BridgeHub::setMixPrefsState (const juce::String& text)
 void BridgeHub::cachePrefs()
 {
     const auto text = "vocalOffset=" + juce::String (vocalOffset, 2) + ";vocalFromYou=" + (vocalFromYou ? "1" : "0")
-                    + ";autoAnalyze=" + (autoAnalyze ? "1" : "0");
+                    + ";autoAnalyze=" + (autoAnalyze ? "1" : "0") + ";vocalTargets=2";
     const juce::ScopedLock sl (protectedLock);
     prefsCache = text;
 }
@@ -2406,6 +2420,58 @@ juce::var BridgeHub::command (const juce::String& name, const juce::var& arg)
             info = "Done: each Voxology whose vocal came in too hot turned its Input down to about -6 dB peaks and moved its gate, Rider, Compressor and "
                    "Saturation with it, so it sounds the same, only at a normal level. Play the song for about 20 seconds so Mixology hears the new levels, "
                    "then open this tool again.";
+    }
+    else if (name == "fixPhase")
+    {
+        // v0.47 the Mix Assistant's FIX IT on "... cancels itself in mono": Mixology Link on each named track flips its
+        // right side (Stereo: Flip right side, Stereo switched on), applied like a smart tool's change: it goes into the
+        // History and the undo. A track whose right side is flipped already gets it flipped back (that was the cause).
+        mixology::mix::Plan p;
+        p.tool = mixology::mix::Tool::polish;
+        p.valid = true;
+        auto& registry = mixology::link::processRegistry();
+        const auto links = registry.links (mixology::link::nowMs());
+        juce::Array<juce::var> picked;
+        std::vector<std::string> names, noLink;
+        if (const auto* list = arg.getProperty ("tracks", juce::var()).getArray())
+            for (const auto& v : *list)
+            {
+                const auto trackName = v.toString().toStdString();
+                const auto tr = std::find_if (report.tracks.begin(), report.tracks.end(), [&] (const auto& x) { return x.name == trackName; });
+                if (tr == report.tracks.end()) continue;
+                const auto* l = uniqueLink (links, tr->hash);
+                mixology::proc::Values nowValues {};
+                if (l == nullptr || ! registry.readProc (l->slot, l->generation, nowValues)) { noLink.push_back (trackName); continue; }
+                const bool flipped = nowValues[static_cast<std::size_t> (mixology::proc::stFlip)] > 0.5f;
+                mixology::mix::Change c;
+                c.hash = tr->hash;
+                c.name = trackName;
+                c.role = tr->role;
+                c.kind = "width";
+                c.page = "stereo";
+                c.proc = { { mixology::proc::stOn, 1.0f }, { mixology::proc::stFlip, flipped ? 0.0f : 1.0f } };
+                c.fromText = flipped ? "Right side flipped" : "As recorded";
+                c.toText = flipped ? "As recorded" : "Right side flipped";
+                c.why = "its left and right sides work against each other (they cancel in mono)";
+                picked.add (static_cast<int> (p.changes.size()));
+                p.changes.push_back (std::move (c));
+                names.push_back ("'" + trackName + "'");
+            }
+        if (p.changes.empty())
+            r = { false, noLink.empty() ? "Analyze Mix again first: Mixology doesn't know these tracks yet."
+                                        : "Mixology Link on that track didn't answer (or it's older than this Mixology): play the song once, or update the Sonicology Beta, then press FIX IT again." };
+        else
+        {
+            std::string joined;
+            for (std::size_t i = 0; i < names.size(); ++i) joined += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+            p.title = "Fix it: flip the right side of " + joined;
+            currentPlan = std::move (p);
+            ++currentPlanId;
+            r = applyCurrentPlan (juce::var (picked), false, false, info);
+            if (r.ok)
+                info = "Done: " + joined + (names.size() == 1 ? " plays" : " play") + " with both sides together now. Check it on the Stereo page with MONO CHECK; "
+                       "undo it in the History if it sounds odd in stereo. Analyze Mix again (or let Auto Analyze hear it) and the point goes.";
+        }
     }
     else if (name == "vocalTaste")
     {

@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.46.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.47.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -355,6 +355,14 @@ What it looks at:
   the part of the kick and 808 that phones and car speakers play). Released songs differ a lot down there (the 808's
   note moves it), so Mixology only names a half that is clearly outside what songs in your style have: "Lots of deep
   sub", "The bass punch is light" or "Boomy bass".
+- **A track that cancels itself in mono**: its left and right work against each other (usually a stereo widener or a
+  wide chorus on it, or the audio itself), so on phones, Bluetooth speakers and club systems, which play in mono, it
+  gets thin or disappears. **FIX IT** on that point flips the track's right side in its Mixology Link (Stereo page:
+  Flip right side): it stays wide in stereo and full in mono. Check it with MONO CHECK; undo it in the History if it
+  sounds odd in stereo, and remove the widener instead.
+- **The 808 / bass against the kick**: when the 808 plays clearly louder (or quieter) against the kick than in
+  released songs of your genre ("The 808 / bass is loud against the kick"), **OPEN BALANCE** turns it to where
+  released songs have it.
 - **Low rumble** in tracks that don't need low end (vocals, keys...): a low cut makes room.
 - **Stereo**: low end that isn't centred; tracks or a mix that could fall apart in mono.
 - **Left / right balance**: a mix that is louder on one side, and the tracks pulling it there (for example
@@ -424,7 +432,8 @@ list: every change it wants to make, **now → new**, and why, in plain words. U
 
 - **Balance**: fader levels. Each kind of instrument against the others (kick, 808 / bass, snare, hats, keys,
   synths, guitars; one "Drum Machine" track counts as the whole kit) using your genre's usual balance; only clear
-  outliers move. The 808 / bass against the kick is measured on released songs: in rap the 808 sits about 5.5 dB
+  outliers move. After **Apply** each change it made shows a green tick (done); play the song for about 20 seconds
+  so Mixology hears the new balance before you open Balance again. The 808 / bass against the kick is measured on released songs: in rap the 808 sits about 5.5 dB
   under the kick (Trap 4 dB, as its 808s sit more forward), in pop and electronic 2.5 dB (before version 0.46.0
   Balance put a hip hop 808 1 dB over the kick, which buried the kick's punch). Then the lead vocal against the rest of the mix, at most 4 dB per Apply, and ad-libs under the
   vocal. The overall loudness stays the same, so you can judge before / after fairly (louder always sounds
@@ -587,7 +596,7 @@ The modules (the sound runs through them in this order):
 | Tone | Harmonic | Drive, Even / Odd (warm or edgy), Tone (brighter / darker harmonics), Mix. |
 | Tone | Analog Touch | Tape (soft saturation, low bump, softer top), Console (subtle edge, channel bleed), Noise (hiss while it plays), Mix. |
 | Tone | Clip Control | Rounds off peaks over the Threshold; Softness; Oversampling 1x - 8x (cleaner); Mix. |
-| Stereo | Width | Width, Low / Mid / High Width (the side signal split at Low Below / High Above). 100 % = as it is. Mono tracks: nothing to widen (pan them). |
+| Stereo | Width | Width, Low / Mid / High Width (the side signal split at Low Below / High Above). 100 % = as it is. Mono tracks: nothing to widen (pan them). **Flip right side** (the chip under the correlation meter, on a track): turns the track's right side over, for a track whose left and right work against each other (correlation under 0: it cancels in mono). |
 | Tone | Final Touch | Width, Air, Glue, Output (-24 to +12 dB; on the Full Mix it is the Master page's Trim, and what Make Room turns down). |
 | Dynamics | Limiter | Nothing passes the Ceiling (sample or true peaks). Adds 5 ms of delay while it's on (switching it never clicks); your DAW lines the track up, also while the plug-in is bypassed. On the full mix, leave the final limiting to Masterology. |
 

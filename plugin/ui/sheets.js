@@ -600,6 +600,21 @@ export function openSuggestion(app, sg, opts = {}) {
     el("span", "", row, { fontSize: "16px", color: "var(--text-dim)" }).textContent = sg.done
       ? `${toolName} has nothing more to do here.` : `${toolName} works out these changes for you: see each one, then Apply.`;
   }
+  // v0.47 FIX IT for a track that cancels itself in mono: its Mixology Link flips its right side (undo in the History).
+  if (sg.id === "phase" && sg.tracks && sg.tracks.length && !sg.done) {
+    const row = el("div", "", body, { display: "flex", alignItems: "center", gap: "12px", margin: "0 0 16px" });
+    const fix = el("button", "small-btn red", row, { height: "46px", fontSize: "19px", fontWeight: "600", padding: "0 24px", flex: "none" });
+    fix.textContent = "FIX IT";
+    const said = el("span", "", row, { fontSize: "16px", color: "var(--text-dim)" });
+    said.textContent = `Flips the right side of ${sg.tracks.map((n) => `'${n}'`).join(", ")} in Mixology Link. Undo it in the History.`;
+    fix.addEventListener("click", async () => {
+      fix.disabled = true;
+      const r = await app.command("fixPhase", { tracks: sg.tracks });
+      fix.disabled = false;
+      if (r && r.ok) { fix.textContent = "DONE"; fix.disabled = true; said.textContent = r.info || r.message || "Done: check it with MONO CHECK on the Stereo page."; }
+      else if (r) said.textContent = r.message || "That didn't work: play the song once and press FIX IT again.";
+    });
+  }
   const isVocal = sg.id && sg.id.startsWith("vocal-") && sg.id !== "vocal-pocket";
   // Your ears, for the whole vocal or one vocal track (a verse and a hook on their own tracks can want different levels).
   const report = app.bridge && app.bridge.analysis && app.bridge.analysis.report;

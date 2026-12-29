@@ -1,6 +1,7 @@
 #include "mixology/MixAnalysis.h"
 
 #include "mixology/BridgeProtocol.h"
+#include "mixology/MixPlanner.h"
 #include "mixology/Pack.h"
 #include "mixology/ProTone.h"
 
@@ -235,6 +236,16 @@ namespace mixology::mix
     // Roles
 
     double vocalTargetFor (const std::string& styleKey) { return vocalTarget (styleKey); }
+    double vocalTargetBefore044 (const std::string& styleKey)
+    {
+        const auto genre = styleKey.substr (0, styleKey.find ('.'));
+        if (genre == "rock") return -1.0;
+        if (genre == "cinematic") return -2.0;
+        if (genre == "electronic" || genre == "jazz") return 0.0;
+        if (genre == "trap" || genre == "afro") return 0.5;
+        if (genre == "pop" || genre == "country" || genre == "rnb" || genre == "folk") return 1.5;
+        return 1.0;
+    }
 
     const PairCheck* pairCheck (const Report& r, std::uint32_t a, std::uint32_t b)
     {
@@ -1290,6 +1301,35 @@ namespace mixology::mix
                                      { "On " + joinNames (kickNames) + ": less compression or clipping, or a compressor with a slow attack (20 - 30 ms) so the front of each hit gets through.",
                                        "Or a transient shaper with more attack." }, kickNames });
             }
+            // The 808 / bass against the kick, as loud as each plays (Balance's measure and aim, from released songs).
+            if (! basses.empty())
+            {
+                double kE = 0.0, bE = 0.0;
+                for (auto key : kicks) kE += toE (trackOf (key).loudness);
+                for (auto key : basses) bE += toE (trackOf (key).loudness);
+                const double gap = toDb (bE) - toDb (kE);
+                const double aim = instrumentAimDb (style.key, Role::bass) - instrumentAimDb (style.key, Role::kick);
+                const double dev = gap - aim;
+                auto words = [] (double v) { return std::abs (v) < 0.5 ? std::string ("about as loud as") : fmt1 (std::abs (v)) + " dB " + (v > 0.0 ? "louder than" : "quieter than"); };
+                if (dev > 3.0)
+                {
+                    // (Says what "The kick hides under the bass" would, and more: one point.)
+                    out.erase (std::remove_if (out.begin(), out.end(), [] (const Suggestion& s) { return s.id == "kick-quiet"; }), out.end());
+                    out.push_back ({ "bass-loud", dev > 6.0 ? "warn" : "info", "bass", "The 808 / bass is loud against the kick",
+                                     "The 808 / bass plays " + words (gap) + " the kick. In released " + style.name + " songs it is " + words (aim)
+                                     + " the kick, so the kick punches through. This loud, the 808 covers the kick and the beat loses its punch.",
+                                     dev > 6.0 ? "Yes: it's the biggest thing between your kick and its punch." : "Only if the kick doesn't punch through.",
+                                     { "Open Balance: it turns " + joinNames (bassNames) + " down to where released songs have it (you see each move before Apply).",
+                                       "Or turn " + joinNames (bassNames) + " down about " + fmt0 (dev - 1.0) + " dB yourself." }, names });
+                }
+                else if (dev < -4.5)
+                    out.push_back ({ "bass-quiet", "info", "bass", "The 808 / bass is quiet against the kick",
+                                     "The 808 / bass plays " + words (gap) + " the kick. In released " + style.name + " songs it is " + words (aim)
+                                     + " the kick: this quiet, the low end gets thin between the kicks.",
+                                     "Only if the low end sounds thin.",
+                                     { "Open Balance: it brings " + joinNames (bassNames) + " up to where released songs have it.",
+                                       "Or raise " + joinNames (bassNames) + " about " + fmt0 (-dev - 1.0) + " dB yourself." }, names });
+            }
             if (norms.measured && ! basses.empty() && bassAudible.size() >= 10)
             {
                 const double audible = medianOf (bassAudible);
@@ -1459,19 +1499,39 @@ namespace mixology::mix
                                  { "Make the low end mono below about 120 Hz ({daw:monoLows}).",
                                    "Check any stereo widener or chorus on bass sounds." }, wideLows });
             std::vector<std::string> outOfPhase;
+            double worstCorr = 1.0;
             for (const auto& t : r.tracks)
             {
                 if (! counts (t) || t.activity <= 0.0) continue;
                 const auto& a = acc.at (t.hash);
-                if (a.active > 0 && a.corrSum / a.active < -0.3) outOfPhase.push_back (t.name);
+                if (a.active > 0 && a.corrSum / a.active < -0.3)
+                {
+                    outOfPhase.push_back (t.name);
+                    worstCorr = std::min (worstCorr, a.corrSum / a.active);
+                }
             }
-            if (! outOfPhase.empty() || (mixN >= 5 && r.mixCorrelation < 0.2))
-                out.push_back ({ "phase", "warn", "corr", outOfPhase.empty() ? "The mix may fall apart in mono" : "A track is out of phase",
-                                 outOfPhase.empty() ? "Left and right of the mix are very different (correlation " + fmt1 (r.mixCorrelation) + "). In mono (phones, club PA) parts can cancel out."
-                                                    : joinNames (outOfPhase) + " has left and right working against each other: in mono it will get thin or disappear.",
+            // In plain words (v0.47): what it means, why it matters, and the FIX IT that flips one side in the track's
+            // Mixology Link (Stereo: Flip right side).
+            const bool one = outOfPhase.size() == 1;
+            if (! outOfPhase.empty())
+                out.push_back ({ "phase", "warn", "corr", one ? quoteName (outOfPhase.front()) + " cancels itself in mono" : std::to_string (outOfPhase.size()) + " tracks cancel themselves in mono",
+                                 joinNames (outOfPhase) + (one ? " has" : " have") + " a left and a right side that work against each other (correlation " + fmt1 (worstCorr)
+                                     + "; healthy stereo is above 0). In stereo that only sounds wide, but phones, Bluetooth speakers and club systems often play songs in mono:"
+                                       " they add the two sides together, these cancel out, and " + (one ? "it gets" : "they get") + " thin or almost disappear"
+                                       ". It usually comes from a stereo widener or a wide chorus on the track, or from the audio itself.",
+                                 "Yes: many people will hear your song in mono.",
+                                 { "Press FIX IT: Mixology Link on " + joinNames (outOfPhase) + " flips " + (one ? "its" : "their") + " right side (Stereo page: Flip right side), so"
+                                   " both sides play together. It stays wide in stereo and full in mono, and you can undo it in the History.",
+                                   "Check it: on the Stereo page click MONO CHECK and play that part. " + std::string (one ? "It" : "They") + " should stay full.",
+                                   "Sounds odd in stereo after the flip? Undo it, then look for a stereo widener, chorus or 'wide' preset on "
+                                   + std::string (one ? "the track" : "those tracks") + " in {daw} and bypass it instead." }, outOfPhase });
+            else if (mixN >= 5 && r.mixCorrelation < 0.2)
+                out.push_back ({ "phase", "warn", "corr", "The mix may fall apart in mono",
+                                 "Left and right of your whole mix are very different (correlation " + fmt1 (r.mixCorrelation) + "; healthy stereo is above 0.3). On phones,"
+                                 " Bluetooth speakers and club systems, which play in mono, parts of it can cancel out and get thin.",
                                  "Yes: check it in mono before you finish the mix.",
-                                 { outOfPhase.empty() ? std::string ("Find the widest effects (wideners, stereo delays) and narrow them a little.")
-                                                      : "Flip the phase of one side on " + joinNames (outOfPhase) + " (or remove the widener on it), then compare in mono." }, outOfPhase });
+                                 { "On the Stereo page click MONO CHECK and play the song: listen for what gets thin or disappears.",
+                                   "Narrow the widest effects a little (stereo wideners, wide choruses, ping-pong delays), or put Mixology Link on the widest tracks so Mixology can name them." }, {} });
         }
 
         // ---- 7a. a mono mix: left and right the same (a mono group or output on the way) ----------

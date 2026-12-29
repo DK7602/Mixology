@@ -542,6 +542,40 @@ TEST_CASE ("Processing stereo: width 0 is mono, 100 changes nothing, low width o
     CHECK (std::abs (db (sideOf (runWith (lowNarrow, 2000.0), from) / sideOf (pair (2000.0), from))) < 0.3);
 }
 
+TEST_CASE ("Processing Stereo: Flip Right Side makes a track whose sides work against each other play together", "[proc]")
+{
+    // A choir whose right side is the left one upside down (what a widener or a wrongly wired recording can do):
+    // in mono it cancels. Flip Right Side turns the right side over, so left and right play together.
+    const double sr = 48000.0;
+    const auto n = static_cast<std::size_t> (0.6 * sr);
+    Stereo s;
+    s.l.resize (n); s.r.resize (n);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const double t = static_cast<double> (i) / sr;
+        s.l[i] = 0.3 * std::sin (2.0 * kPi * 440.0 * t) + 0.1 * std::sin (2.0 * kPi * 2500.0 * t);
+        s.r[i] = -s.l[i];
+    }
+    auto monoLevel = [&] (const Stereo& x) {
+        std::vector<double> m (x.size());
+        for (std::size_t i = 0; i < x.size(); ++i) m[i] = 0.5 * (x.l[i] + x.r[i]);
+        return rms (m, static_cast<std::size_t> (0.3 * sr), x.size());
+    };
+    const double before = monoLevel (s);
+    CHECK (before < 1.0e-9);   // cancels in mono
+    Chain chain;
+    chain.prepare (sr, 2);
+    chain.setValues (with ({ { stOn, 1.0f }, { stFlip, 1.0f } }));
+    auto fixed = s;
+    run (chain, fixed);
+    const auto from = static_cast<std::size_t> (0.3 * sr);
+    CHECK (db (monoLevel (fixed) / rms (s.l, from, n)) == Catch::Approx (0.0).margin (0.1));   // full in mono now
+    CHECK (db (rms (fixed.l, from, n) / rms (s.l, from, n)) == Catch::Approx (0.0).margin (0.1)); // as loud on each side as before
+    CHECK (db (rms (fixed.r, from, n) / rms (s.r, from, n)) == Catch::Approx (0.0).margin (0.1));
+    // Off (the default) changes nothing about it; and it starts off.
+    CHECK (defaults()[static_cast<std::size_t> (stFlip)] == 0.0f);
+}
+
 TEST_CASE ("Processing harmonics and analog: they add harmonics; noise only while the track plays", "[proc]")
 {
     const double sr = 48000.0;

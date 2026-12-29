@@ -345,7 +345,7 @@ namespace mixology::rackunit
                     break;
                 case Module::stereo:
                     values (m, st, { { stWidth, "Width" }, { stLow, "Low Width" }, { stMid, "Mid Width" }, { stHigh, "High Width" },
-                                     { stLowX, "Low Below" }, { stHighX, "High Above" } });
+                                     { stLowX, "Low Below" }, { stHighX, "High Above" }, { stFlip, "Flip Right" } });
                     break;
                 case Module::final:
                     values (m, st, { { finOut, "Output" }, { finWidth, "Width" }, { finAir, "Air" }, { finGlue, "Glue" } });
