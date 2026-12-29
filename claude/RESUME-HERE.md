@@ -1718,3 +1718,4 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       HWhat::trim; LastApply.trims for planUndo. tools.js KIND_LABEL trim: "Trim".
     - Tests: [fixit] "the drums on one track, quiet in the mix ..." (drums-low said, bass-deep without a kick, FIX IT a
       Trim row not a fader, nothing more once the Trim moved, Balance's Trim row); bass-deep step wording.
+    - Beta 53 (run 52606433131, Mixology 0.50.0 at e0066c7 + Masterology 0.48.0): Windows installer artifact 18179929465 green; CI green on e0066c7. macOS: Voxology cancelled by GitHub again. The user switched Harmonics on for the 808 (it was off).
