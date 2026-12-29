@@ -1648,3 +1648,4 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     - Same day the user asked whether the EQ should have more than 6 points (wanted 70, 100 and 120 Hz). Answer: every
       band goes 20 Hz - 20 kHz and any shape, so move bands; 70/100/120 are within one octave, one bell ~95 Hz Q ~0.8
       covers it. Not adding bands (locked look; param layout).
+    - Beta 51 (run 52416626986, Mixology 0.48.0 at 8f43bd9): Windows installer artifact 18102545576 green; Beta 50 (0.47) cancelled. CI green on 8f43bd9.
