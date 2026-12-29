@@ -1686,3 +1686,12 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     master" showed red), steps for exporting the unmastered mix only. Not in Beta 52: rides the next beta. Their Stereo
     Out Pre section shows Low-Cut 150 Hz (on/off unknown): asked them to check it, it would gut the 808 and kick.
     - The user: the Stereo Out's Low-Cut is OFF (not the cause). Left: their drums on one track at +6, kick inside it.
+  - Round 10 (2026-12-29): the user sent "Don 2026 Mastered V14.wav" (same file as before, md5 bc56e0ba) and "Don 2026
+    REMASTER.wav" (after some Mixology FIX ITs + Masterology; they skipped some "because they still make the vocals too
+    loud and the music too quiet"). Measured with scratch protool mixbands / punch / stems / ffmpeg ebur128, vs the
+    hiphop.westcoast curve (V14 -> REMASTER): low mids 200-400 +3.0 -> +1.8 (less mud), presence 2.5-4k -1.2 -> +1.0
+    (clearer), air 8-16k -3.3 -> -3.7 (still dull), punch 80-125 -1.3 -> -2.3 (worse), deep sub +0.5 -> +0.9, low crest
+    8.0 -> 7.6, subVsBass 2.5 -> 3.3, stems (vs the mix) vocals -5.0 -> -5.4, drums -11.7 -> -13.2, bass -2.9 -> -2.5,
+    other -9.8 -> -10.0; -10.4 -> -10.7 LUFS. Told them: clearer and less muddy yes; kick / 808 punch no (drums 1.5 dB
+    down, 100-160 Hz down 1-2 dB); vocal in the master -5.4 vs released hip hop about -6 (right, the beat lost weight);
+    raise the drums' Trim, press "Too loud" in Balance if the vocal still sits too high for them.
