@@ -1728,3 +1728,4 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     bass-deep FIX IT uses the same change and skips basses above the norm. test_auto: bass808() (a pure 50 Hz sine) now
     gets Harmonics; the "fits" 808 is real808() (+ harmonics at 100 / 150 Hz); onPage / the Tone rule test allow harm_
     on a bass only. Manual "AUTO on a page" updated.
+    - Beta 54 (run 52619240019, Mixology 0.51.0 at 9c861f0 + Masterology 0.48.0): Windows installer artifact 18185448572 green; CI green on 9c861f0.
