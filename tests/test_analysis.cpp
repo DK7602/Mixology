@@ -443,7 +443,8 @@ TEST_CASE ("Analyze Mix: the kick and 808 against released songs (punch)", "[ana
         const auto* s = find (r, "bass-deep");
         REQUIRE (s != nullptr);
         CHECK (mentions (s, "808"));
-        CHECK (s->steps.front().find ("saturation") != std::string::npos);
+        CHECK (s->steps.front().find ("Press FIX IT: Harmonics") == 0);
+        CHECK (s->steps[1].find ("saturation") != std::string::npos);
     }
     SECTION ("genres without measured songs: only the kick and 808 together are judged")
     {
@@ -998,6 +999,7 @@ namespace
         c.hasPan = true;
         c.pan = pan;
         c.hasLink = link;
+        c.trimKnown = link;          // its Link's Trim at 0 dB
         c.channels = link ? 1 : 0;   // mono tracks (the ones Stereo Architect may pan)
         c.locked = locked;
         c.assistAtAnalysisKnown = link;   // Mixology heard it with no Assist EQ
@@ -1577,6 +1579,61 @@ TEST_CASE ("Plans: Balance doesn't thin out the beat to fix the 808 against the 
         const auto p = makePlan (Tool::balance, r, channelsOf (tracksAt (lean + 9.0) (0)));
         CHECK (bassMoves (p) < -3.0);   // still turned down
     }
+}
+
+TEST_CASE ("Analyze Mix: the drums on one track, quiet in the mix: said, and raised (Trim once the fader is at the top)", "[analysis][punch][fixit]")
+{
+    // v0.50, the user's West Coast song: one 'Drums Transition Groove Grabber' track (no kick, snare or hats of its own)
+    // already at the top of its fader (+6 dB). The kick checks needed a kick track, so nothing said the drums were
+    // quiet, and Balance's raise ended as a note under LEFT AS IT IS.
+    Style wc;
+    wc.key = "hiphop.westcoast";
+    wc.name = "Hip Hop - West Coast";
+    const auto kit = shaped ([] (int b) { return std::max ({ bump (b, 5, 2.0, -30.0), bump (b, 15, 2.0, -32.0), bump (b, 27, 2.5, -38.0) }); }, 14.0);
+    const auto deep808 = shaped ([] (int b) { return bump (b, 3, 1.5, -11.0); }, 6.0);
+    auto tracks = [&] (int) { return std::vector<TrackSample> {
+        sample ("Drums Transition Groove Grabber", kit, 6.0), sample ("808", deep808), sample ("Keys- Lead", padFrame (-16.0)),
+        sample ("Pad", padFrame (-17.0)), sample ("Option 2", vocalFrame (-11.0)) }; };
+    Analysis a;
+    a.begin (wc);
+    for (int i = 0; i < 150; ++i) { Moment m; m.tracks = tracks (i); m.mix = mixOf (m.tracks); a.add (m); }
+    const auto r = a.evaluate ({});
+    REQUIRE (track (r, "Drums Transition Groove Grabber")->role == Role::perc);
+    REQUIRE (r.kitMeasured);
+    INFO ("drums vs mix " << r.kitVsMixDb << ", aim " << r.kitAimDb);
+    CHECK (r.kitAimDb == Catch::Approx (-5.8));
+    const auto* s = find (r, "drums-low");
+    REQUIRE (s != nullptr);
+    CHECK (s->title == "The drums sit low in the mix");
+    CHECK (mentions (s, "Drums Transition Groove Grabber"));
+    CHECK (s->steps.front().find ("Press FIX IT") == 0);
+    CHECK (find (r, "bass-deep") != nullptr);   // the 808 is judged without a kick track too
+
+    const auto chans = channelsOf (tracks (0));
+    const auto p = makeFixPlan ("drums-low", r, chans, MixNow {});
+    REQUIRE (change (p, "Drums Transition Groove Grabber", "trim") != nullptr);
+    const auto* t = change (p, "Drums Transition Groove Grabber", "trim");
+    CHECK (t->from == 0.0);
+    CHECK (t->to >= 1.0);
+    CHECK (t->to <= 4.0);
+    CHECK (t->toText == "Trim " + std::string (t->to >= 0.05 ? "+" : "") + [&] { char b[16]; std::snprintf (b, sizeof b, "%.1f", t->to); return std::string (b); }() + " dB");
+    CHECK (change (p, "Drums Transition Groove Grabber", "level") == nullptr);   // its fader is at the top already
+
+    // Raised since Mixology listened (its Trim): nothing more to do.
+    auto moved = chans;
+    for (auto& c : moved)
+        if (c.name == "Drums Transition Groove Grabber") { c.trimDb = t->to; c.hasTrimAtAnalysis = true; c.trimAtAnalysis = 0.0; }
+    const auto again = makeFixPlan ("drums-low", r, moved, MixNow {});
+    CHECK (change (again, "Drums Transition Groove Grabber", "trim") == nullptr);
+
+    // Balance puts what the fader can't take on the Trim too (it used to be a note).
+    const auto b = makePlan (Tool::balance, r, chans);
+    std::string what;
+    for (const auto& c : b.changes) what += c.name + " " + c.kind + " " + std::to_string (c.to - c.from) + "\n";
+    for (const auto& n : b.notes) what += n + "\n";
+    INFO (what);
+    CHECK (change (b, "Drums Transition Groove Grabber", "trim") != nullptr);
+    CHECK_FALSE (noted (b, "raise it with Mixology Link's Trim instead"));
 }
 
 TEST_CASE ("Plans: Stereo Architect doesn't trust pans the mix contradicts", "[plan]")

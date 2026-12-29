@@ -240,9 +240,42 @@ namespace mixology::mix
         // How far its fader moved since Analyze Mix listened (dB): the measurements are corrected by this.
         double movedSince (const ChannelNow* c)
         {
-            if (c == nullptr || ! c->faderKnown || ! c->hasFaderAtAnalysis) return 0.0;
+            if (c == nullptr) return 0.0;
+            // v0.50: its Link's Trim moved since counts too (a plan puts what a fader at the top can't take there).
+            const double trim = c->trimKnown && c->hasTrimAtAnalysis ? c->trimDb - c->trimAtAnalysis : 0.0;
+            if (! c->faderKnown || ! c->hasFaderAtAnalysis) return trim;
             if (c->faderDb <= -100.0 || c->faderAtAnalysis <= -100.0) return 0.0;
-            return c->faderDb - c->faderAtAnalysis;
+            return c->faderDb - c->faderAtAnalysis + trim;
+        }
+
+        /** v0.50: the part of a raise a fader can't take (they top out at +6 dB) goes onto the track's Mixology Link Trim,
+            as a change of its own ("Trim +0.0 dB -> +2.2 dB"). Before, it was only a note under LEFT AS IT IS, and a drum
+            track already at the top of its fader stayed as quiet as it was. */
+        void trimRest (Plan& plan, const ChannelNow& ch, const std::string& name, Role role, double rest, const std::string& why)
+        {
+            if (rest < 0.45) return;
+            if (! ch.hasLink || ! ch.trimKnown)
+            {
+                plan.notes.push_back (quoted (name) + " is at the top of its fader (+6 dB): it needs " + signedDb (rest)
+                                      + " more. Insert Mixology Link on it and Mixology raises its Trim instead.");
+                return;
+            }
+            Change t;
+            t.hash = ch.hash;
+            t.name = name;
+            t.role = role;
+            t.kind = "trim";
+            t.from = ch.trimDb;
+            t.to = t.wanted = std::clamp (std::round ((ch.trimDb + rest) * 10.0) / 10.0, -24.0, 24.0);
+            if (t.to - t.from < 0.05)
+            {
+                plan.notes.push_back (quoted (name) + " is at the top of its fader and of its Link's Trim: turn up the sound on the track itself.");
+                return;
+            }
+            t.fromText = "Trim " + signedDb (t.from);
+            t.toText = "Trim " + signedDb (t.to);
+            t.why = why + " (its fader is at the top, so the rest goes on its Mixology Link's Trim)";
+            plan.changes.push_back (std::move (t));
         }
 
         // ---------------------------------------------------------------------------------------------
@@ -734,12 +767,9 @@ namespace mixology::mix
                     if (! m.why.empty()) whys.insert (whys.begin(), m.why);
                     c.why = joinWords (whys);
                     if (c.why.empty()) c.why = "keeps the mix as loud as before";
-                    if (std::abs (c.to - c.from) < 0.05)
-                    {
-                        plan.notes.push_back (quoted (m.name) + " is already at the top of its fader (+6 dB): raise it with Mixology Link's Trim instead.");
-                        continue;
-                    }
-                    plan.changes.push_back (c);
+                    const double rest = c.from + std::clamp (move, -kMaxMoveDb, kMaxMoveDb) - c.to;   // what the fader's top keeps back
+                    if (std::abs (c.to - c.from) >= 0.05) plan.changes.push_back (c);
+                    trimRest (plan, *m.ch, m.name, g.role, rest, c.why);
                 }
             }
             if (busActive && std::abs (busMove) >= 0.5)
@@ -3150,7 +3180,7 @@ namespace mixology::mix
     bool hasFix (const std::string& id)
     {
         static const std::set<std::string> ids { "phase", "punch-light", "punch-heavy", "sub-heavy", "bass-deep", "kick-soft", "kick-bass", "kick-low",
-                                                 "kick-quiet", "bass-loud", "bass-quiet", "dull", "bright", "bass-light", "bass-heavy", "harsh", "mud",
+                                                 "kick-quiet", "bass-loud", "bass-quiet", "drums-low", "dull", "bright", "bass-light", "bass-heavy", "harsh", "mud",
                                                  "highpass", "low-wide" };
         return ids.count (id) != 0;
     }
@@ -3255,7 +3285,7 @@ namespace mixology::mix
                 plan.changes.push_back (std::move (c));
             }
         }
-        else if (id == "kick-low" || id == "kick-quiet" || id == "bass-loud" || id == "bass-quiet")
+        else if (id == "kick-low" || id == "kick-quiet" || id == "bass-loud" || id == "bass-quiet" || id == "drums-low")
         {
             // Faders: the kick up (kick-low), or the 808 / bass to where released songs have it against the kick.
             std::vector<const TrackReport*> kicks, basses;
@@ -3271,7 +3301,16 @@ namespace mixology::mix
             double move = 0.0;
             std::vector<const TrackReport*> who;
             std::string why;
-            if (id == "kick-low")
+            if (id == "drums-low")
+            {
+                // v0.50: the drums on one track, up to where released songs have them (the fader, then its Link's Trim).
+                for (const auto& tr : r.tracks)
+                    if (counts (tr) && std::find (r.kitHashes.begin(), r.kitHashes.end(), tr.hash) != r.kitHashes.end()) who.push_back (&tr);
+                move = r.kitMeasured && r.kitVsMixDb < r.kitAimDb ? std::min (4.0, r.kitAimDb - r.kitVsMixDb + 1.0) : 2.0;
+                why = "the drums sit low in the mix against released " + r.style.name + " songs";
+                if (who.empty()) return none ("Mixology doesn't hear a drum track of its own: press Analyze Mix again.");
+            }
+            else if (id == "kick-low")
             {
                 who = kicks;
                 move = r.kickMeasured && r.kickVsMixDb < -8.0 ? std::min (4.0, -8.0 - r.kickVsMixDb + 1.0) : 2.0;
@@ -3286,10 +3325,18 @@ namespace mixology::mix
                       + (aim < 0.0 ? "under" : "over") + " the kick)";
             }
             if (std::abs (move) < 0.5) return none ("The kick and the 808 already sit where released songs have them (faders moved since Mixology listened count).");
+            if (id == "drums-low")
+            {
+                // Moved since Mixology listened (fader or Trim): only what is still to do.
+                double since = 0.0;
+                for (const auto* tr : who) since = std::max (since, movedSince (look.of (*tr)));
+                move -= since;
+                if (move < 0.5) return none ("The drums are up already since Mixology listened: play the song for about 20 seconds so it hears them.");
+            }
             // v0.49: the 808 / bass moves only as far as keeps the whole mix's low end where released songs have it; the
             // rest of a cut goes to the kick (up), since then it's the kick that's quiet, not the 808 that's loud.
             double kickMove = 0.0;
-            if (id != "kick-low")
+            if (id != "kick-low" && id != "drums-low")
             {
                 std::map<const TrackReport*, double> moves;
                 for (const auto& tr : r.tracks)
@@ -3325,7 +3372,10 @@ namespace mixology::mix
                 c.wanted = std::min (c.from + trMove, kMaxFaderDb);
                 c.to = std::min (c.from + std::clamp (trMove, -kMaxMoveDb, kMaxMoveDb), kMaxFaderDb);
                 c.why = tr->role == Role::kick && id != "kick-low" ? "the kick is quiet next to the 808 / bass, and the mix's low end leaves no room to turn the 808 down" : why;
+                const double rest = c.from + std::clamp (trMove, -kMaxMoveDb, kMaxMoveDb) - c.to;
+                const auto restWhy = c.why;
                 if (std::abs (c.to - c.from) >= 0.05) plan.changes.push_back (std::move (c));
+                trimRest (plan, *ch, tr->name, tr->role, rest, restWhy);
             }
         }
         else if (id == "kick-soft")

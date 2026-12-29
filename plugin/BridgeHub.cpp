@@ -153,7 +153,7 @@ namespace
     // The smart tool that fixes a Mix Assistant point (the interface's tool ids): "" = none does (advice only).
     const char* toolForPoint (const std::string& id)
     {
-        if (id == "vocal-low" || id == "vocal-high" || id == "kick-quiet" || id == "kick-low" || id == "bass-loud" || id == "bass-quiet" || id == "headroom")
+        if (id == "vocal-low" || id == "vocal-high" || id == "kick-quiet" || id == "kick-low" || id == "bass-loud" || id == "bass-quiet" || id == "drums-low" || id == "headroom")
             return "balance";
         if (id == "vocal-pocket") return "pocket";
         if (id == "mud" || id == "highpass") return "clean";
@@ -1642,6 +1642,7 @@ BridgeHub::AtAnalysis BridgeHub::snapshotNow() const
         if (l.identity.hasName && uniqueLink (links, l.nameHash) != nullptr && registry.readProc (l.slot, l.generation, v))
             at.procs[l.nameHash] = v;
         if (l.identity.hasName && uniqueLink (links, l.nameHash) != nullptr) at.assist[l.nameHash] = l.assist;
+        if (l.identity.hasName && uniqueLink (links, l.nameHash) != nullptr) at.trims[l.nameHash] = l.trimDb;
     }
     at.mixKnown = static_cast<bool> (mixProc.get);
     if (at.mixKnown) at.mix = mixProc.get();
@@ -1651,6 +1652,7 @@ BridgeHub::AtAnalysis BridgeHub::snapshotNow() const
 void BridgeHub::useSnapshot (AtAnalysis at)
 {
     fadersAtAnalysis = std::move (at.faders);
+    trimsAtAnalysis = std::move (at.trims);
     procAtAnalysis = std::move (at.procs);
     assistAtAnalysis = std::move (at.assist);
     assistGuessed = false;
@@ -2846,6 +2848,7 @@ void BridgeHub::resetProject()
     report = {};
     tracksHeard = 0;
     fadersAtAnalysis.clear();
+    trimsAtAnalysis.clear();
     procAtAnalysis.clear();
     assistAtAnalysis.clear();
     assistGuessed = false;
@@ -2941,6 +2944,9 @@ std::vector<mixology::mix::ChannelNow> BridgeHub::channelsNow() const
         if (const auto* l = uniqueLink (links, hash))
         {
             c.hasLink = true;
+            c.trimKnown = true;
+            c.trimDb = l->trimDb;
+            if (auto it = trimsAtAnalysis.find (hash); it != trimsAtAnalysis.end()) { c.hasTrimAtAnalysis = true; c.trimAtAnalysis = it->second; }
             c.assist = l->assist;
             if (auto it = assistAtAnalysis.find (hash); it != assistAtAnalysis.end()) { c.assistAtAnalysisKnown = true; c.assistAtAnalysis = it->second; }
             c.channels = l->channels;
@@ -2960,6 +2966,8 @@ std::vector<mixology::mix::ChannelNow> BridgeHub::channelsNow() const
         c.locked = bridge.isProtected (l.nameHash);
         c.sharedName = shared.count (l.nameHash) != 0;
         c.hasLink = uniqueLink (links, l.nameHash) != nullptr;
+        c.trimKnown = c.hasLink;
+        c.trimDb = l.trimDb;
         c.assist = l.assist;
         if (auto it = assistAtAnalysis.find (l.nameHash); it != assistAtAnalysis.end()) { c.assistAtAnalysisKnown = true; c.assistAtAnalysis = it->second; }
         c.channels = l.channels;
@@ -3056,6 +3064,7 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
     std::map<std::uint32_t, PlanStep> steps;
     std::map<std::uint32_t, mixology::AssistSettings> eq;
     std::vector<const mixology::mix::Change*> procs;
+    std::vector<std::pair<const mixology::link::LinkInfo*, const mixology::mix::Change*>> trims;
     std::vector<std::string> noLink;
     static const juce::Array<juce::var> none;
     for (const auto& v : list != nullptr ? *list : none)
@@ -3082,6 +3091,12 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
             }
             continue;
         }
+        if (c.kind == "trim")   // v0.50: the rest of a raise whose fader is at the top, on its Link's Trim
+        {
+            if (const auto* l = uniqueLink (links, c.hash)) trims.push_back ({ l, &c });
+            else noLink.push_back (c.name);
+            continue;
+        }
         if (! c.proc.empty())
         {
             if (c.fullMix ? static_cast<bool> (mixProc.set) : uniqueLink (links, c.hash) != nullptr) procs.push_back (&c);
@@ -3104,7 +3119,7 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
         if (mixProc.set) procs.push_back (&*currentPlan.headroomChange);
         else noLink.push_back ("Full Mix");
     }
-    if (steps.empty() && eq.empty() && procs.empty())
+    if (steps.empty() && eq.empty() && procs.empty() && trims.empty())
         return { false, noLink.empty() ? std::string ("Tick at least one change.") : "Mixology Link isn't reachable on those tracks any more." };
     if (! steps.empty() && bridge.link() != mixology::BridgeSession::Link::connected)
         return { false, "{daw:noFaderLink}" };
@@ -3180,6 +3195,15 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
         if (! currentPlan.headroomChange || c != &*currentPlan.headroomChange) procTracks.insert (c->hash);   // Make Room is said on its own
         next.procs.push_back (std::move (u));
     }
+    for (const auto& [l, c] : trims)
+    {
+        auto tc = linkChange (HWhat::trim, *l);
+        tc.before = l->trimDb;
+        tc.after = c->to;
+        hist.push_back (std::move (tc));
+        next.trims.push_back ({ l->slot, l->generation, static_cast<float> (l->trimDb) });
+        registry.requestTrim (l->slot, l->generation, static_cast<float> (c->to));
+    }
     if (const auto id = history.record (currentPlan.title, "", std::move (hist), wallClock(), ! steps.empty()); id != 0 && ! steps.empty())
         pendingPlans.push_back ({ next.bridgeSerial, id, steps });
     lastApply = std::move (next);
@@ -3189,6 +3213,7 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
     if (! steps.empty()) parts.push_back ("moving " + std::to_string (steps.size()) + " channel" + (steps.size() == 1 ? "" : "s") + " in {daw}");
     if (! eq.empty()) parts.push_back ("Assist EQ on " + std::to_string (eq.size()) + " track" + (eq.size() == 1 ? "" : "s"));
     if (! procTracks.empty()) parts.push_back ("processing on " + std::to_string (procTracks.size()) + (procTracks.size() == 1 ? " track" : " tracks"));
+    if (! trims.empty()) parts.push_back ("Mixology Link's Trim on " + std::to_string (trims.size()) + (trims.size() == 1 ? " track" : " tracks"));
     if (headroom && mixProc.set)
         parts.push_back ("the whole mix " + juce::String (currentPlan.headroomDb, 1).toStdString() + " dB on the Full Mix's Final Output "
                          "(run Auto-Master in Masterology afterwards)");
@@ -3257,6 +3282,17 @@ mixology::BridgeSession::Result BridgeHub::undoLastApply (std::string& info)
             }
             registry.requestDuck (it->slot, it->generation, it->duckBefore);
         }
+    }
+    for (const auto& t : lastApply.trims)
+    {
+        if (const auto* l = linkAt (t.slot, t.generation))
+        {
+            auto tc = linkChange (HWhat::trim, *l);
+            tc.before = l->trimDb;
+            tc.after = t.before;
+            hist.push_back (std::move (tc));
+        }
+        registry.requestTrim (t.slot, t.generation, t.before);
     }
     const bool viaBridge = ! lastApply.bridgeUndo.empty();
     if (const auto id = history.record ("Undo " + lastApply.title, "", std::move (hist), wallClock(), viaBridge); id != 0 && viaBridge)

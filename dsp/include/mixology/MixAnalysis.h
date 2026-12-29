@@ -208,6 +208,11 @@ namespace mixology::mix
         // stand over its body (dB, the middle value), when Mixology Link hears a kick on its own.
         bool kickMeasured = false;
         double kickVsMixDb = 0.0, kickCrestDb = 0.0;
+        // v0.50: the drums on one track (a loop or a whole kit: no kick, snare or hats tracks of their own), while they
+        // play: their level against the whole mix, and where released songs have it (dB).
+        std::vector<std::uint32_t> kitHashes;
+        bool kitMeasured = false;
+        double kitVsMixDb = 0.0, kitAimDb = 0.0;
         std::vector<double> mixBands;     // average mix spectrum (dB), and the style's target, both
         std::vector<double> targetBands;  // normalised to the same overall level
         double mixLoudness = -120.0, mixPeak = -120.0, mixCorrelation = 1.0, mixBalance = 0.0;

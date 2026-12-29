@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.49.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.50.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -347,7 +347,12 @@ What it looks at:
     clipper on it), so it loses the snap that makes it punch.
   - **The 808 / bass is mostly deep sub**: very little of it at 80-250 Hz, the part phones and car speakers play.
   The last three need Mixology Link on the kick and the 808 tracks and a genre with measured songs (the first two
-  work in every genre).
+  work in every genre). The 808 check ("mostly deep sub") also works without a kick track (since 0.50).
+- **The drums on one track** (a drum loop or a whole kit on one channel, named "Drums ...", "Drum Loop" or "Kit", with
+  no kick, snare or hats tracks of their own): **The drums sit low in the mix** when, while they play, they are further
+  under the whole mix than in 9 in 10 released songs of your genre (kick, snare and hats together: about 6 dB under in
+  rap, 9 dB in pop and electronic). This low, the kick can't punch and the 808 and the vocal take over. Before 0.50
+  only a kick on its own track was judged, so a song with its drums on one loop got no drum advice at all.
 - **Words covered**: instruments as loud as the vocal at 1.6 - 4 kHz (where words are understood).
 - **Tone against your style**: muddy low mids, harsh upper mids, too much or too little low end, dull or very
   bright top. The low end is also judged in two halves, so one can't hide the other: **deep sub** (40-63 Hz, felt
@@ -390,6 +395,7 @@ on), or press Analyze Mix. What each one does:
 | The kick sits low in the mix | The kick's fader up (at most 4 dB) |
 | The kick hides under the bass, the 808 is loud (or quiet) against the kick | The 808 / bass faders to where released songs have them, but never so far that the mix's low end gets thinner than released songs (then the kick comes up instead) |
 | The kick's hits are flattened | Dynamics' transient shaper on the kick: more attack |
+| The drums sit low in the mix | The drum track up (at most 4 dB): its fader, then its Mixology Link's Trim once the fader is at the top |
 | The 808 / bass is mostly deep sub | Tone's Harmonics on the 808 / bass, so phones and car speakers play its note |
 | Low end not centred | Polish's change for it (the low end made mono) |
 | A track cancels itself in mono | The track's right side flipped (Stereo page) |
@@ -457,7 +463,9 @@ list: every change it wants to make, **now → new**, and why, in plain words. U
 
 - **Balance**: fader levels. Each kind of instrument against the others (kick, 808 / bass, snare, hats, keys,
   synths, guitars; one "Drum Machine" track counts as the whole kit) using your genre's usual balance; only clear
-  outliers move. The 808 / bass also has to agree with the whole mix's low end (40 - 125 Hz): Balance never turns
+  outliers move. A fader stops at +6 dB: what a track still needs past that goes on its Mixology Link's **Trim**, as a
+  row of its own ("Trim +0.0 dB → +2.2 dB", since 0.50; before, it was only a note under LEFT AS IT IS). A Trim
+  Mixology moved since it listened counts like a fader moved since. The 808 / bass also has to agree with the whole mix's low end (40 - 125 Hz): Balance never turns
   it down so far that the low end gets thinner than in released songs of your genre (or at all, when it's already
   thinner), and never up so far that it gets boomy. If the 808 reads loud next to the drums while the low end is just
   right, the drums are what's quiet: Balance says so and leaves the 808 (since 0.49; before, it could cut every

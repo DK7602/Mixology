@@ -351,6 +351,8 @@ private:
     const mixology::link::LinkInfo* uniqueLink (const std::vector<mixology::link::LinkInfo>&, std::uint32_t hash) const;
 
     std::map<std::uint32_t, double> fadersAtAnalysis;   // every fader when Analyze Mix finished listening
+    std::map<std::uint32_t, double> trimsAtAnalysis;    // v0.50: every Link's Trim then (this session only: a project
+                                                        // opened again counts its Trims as unchanged)
     std::map<std::uint32_t, mixology::proc::Values> procAtAnalysis;   // every Link's processing then (Polish)
     std::map<std::uint32_t, mixology::AssistSettings> assistAtAnalysis;   // ... and its Assist EQ (Vocal Pocket, Clean Up)
     bool assistGuessed = false;   // advice saved before 0.16 didn't keep it: the Assist EQ when the project opened
@@ -393,6 +395,7 @@ private:
         bool mixKnown = false;
         mixology::proc::Values mix {};
         std::map<std::uint32_t, mixology::AssistSettings> assist;   // every Link's Assist EQ then
+        std::map<std::uint32_t, double> trims;                      // v0.50: every Link's Trim then
     };
     AtAnalysis snapshotNow() const;
     void useSnapshot (AtAnalysis);
@@ -445,6 +448,8 @@ private:
         std::vector<mixology::BridgeSession::PlanStep> bridgeUndo;
         std::vector<AssistUndo> assist;
         std::vector<ProcUndo> procs;
+        struct TrimUndo { int slot = -1; std::uint32_t generation = 0; float before = 0.0f; };
+        std::vector<TrimUndo> trims;   // v0.50: a Link's Trim a plan raised (its fader was at the top)
     };
     LastApply lastApply;
 

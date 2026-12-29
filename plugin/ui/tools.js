@@ -20,7 +20,7 @@ const TOOL_ABOUT = {
   stereo: "Pans: low end and lead vocal in the middle, doubles spread (only when Mixology hears them play together), a lopsided mix evened out.",
 };
 const KIND_LABEL = { level: "Fader", pan: "Pan", lowcut: "Low cut", mud: "Mud dip", pocket: "Pocket dip",
-  eq: "EQ", comp: "Compressor", width: "Stereo", space: "Space", tone: "Tone" };
+  eq: "EQ", comp: "Compressor", width: "Stereo", space: "Space", tone: "Tone", trim: "Trim" };
 
 function valueText(c, v, which) {
   if (c.toText !== undefined) return which === "to" ? c.toText : c.fromText;   // processing: words from the planner

@@ -1204,11 +1204,31 @@ namespace mixology::mix
             std::nth_element (v.begin(), v.begin() + static_cast<long> (v.size() / 2), v.end());
             return v[v.size() / 2];
         };
+        std::vector<double> bassAudible;   // the 808 / bass's 80 - 250 Hz against its 40 - 63 Hz, moment by moment
+        std::vector<std::string> bassNamesAll;
+        for (auto key : basses) bassNamesAll.push_back (trackOf (key).name);
+        // v0.50: the drums on one track (a loop or a whole kit: no kick, snare or hats tracks of their own; "Drums ...",
+        // "Drum Loop", "Kit"). Before, every check here needed a kick on its own track, so a song like that got none.
+        std::vector<std::uint32_t> kits;
+        {
+            bool parts = false;
+            for (const auto& t : r.tracks)
+                if (counts (t) && (t.role == Role::kick || t.role == Role::snare || t.role == Role::hats)) parts = true;
+            if (! parts)
+                for (const auto& t : r.tracks)
+                {
+                    if (! counts (t) || t.role != Role::perc) continue;
+                    const auto words = " " + nameWords (t.name) + " ";
+                    if (words.find (" drum ") != std::string::npos || words.find (" drums ") != std::string::npos || words.find (" kit ") != std::string::npos
+                        || words.find (" drumkit ") != std::string::npos || words.find (" drumloop ") != std::string::npos)
+                        kits.push_back (t.hash);
+                }
+        }
         if (! kicks.empty())
         {
             double shareSum = 0.0, kickLowE = 0.0, bassLowE = 0.0;
             int together = 0;
-            std::vector<double> kickVsMix, kickCrest, bassAudible;
+            std::vector<double> kickVsMix, kickCrest;
             for (const auto& m : moments)
             {
                 std::array<double, kBands> k {}, b {};
@@ -1350,16 +1370,71 @@ namespace mixology::mix
                                      { "Open Balance: it brings " + joinNames (bassNames) + " up to where released songs have it.",
                                        "Or raise " + joinNames (bassNames) + " about " + fmt0 (-dev - 1.0) + " dB yourself." }, names });
             }
-            if (norms.measured && ! basses.empty() && bassAudible.size() >= 10)
+        }
+        // Without a kick track the 808 / bass is still measured on its own (v0.50: it used to need one).
+        if (kicks.empty() && ! basses.empty())
+            for (const auto& m : moments)
             {
-                const double audible = medianOf (bassAudible);
-                if (audible < norms.bassAudible)
-                    out.push_back ({ "bass-deep", "info", "bass", "The 808 / bass is mostly deep sub",
-                                     "Its 80 - 250 Hz (what phones, laptops and car speakers play) is " + fmt1 (-audible) + " dB under its 40 - 63 Hz. In 9 in 10 "
-                                     + std::string (norms.songs) + " it's " + fmt0 (-norms.bassAudible) + " dB under or more: on small speakers this 808 nearly disappears.",
-                                     "Only if the bass gets lost on phones or small speakers.",
-                                     { "Add a little saturation or distortion to " + joinNames (bassNames) + ": its harmonics carry the note on small speakers.",
-                                       "Or raise it 1 - 2 dB around 100 - 150 Hz." }, bassNames });
+                std::array<double, kBands> b {};
+                bool bOn = false;
+                for (const auto& t : m.tracks)
+                {
+                    const auto key = keyOf (t);
+                    if (! isIn (basses, key) || ! activeIn (t, acc.at (key).maxLoud)) continue;
+                    for (int i = 0; i < kBands; ++i) b[static_cast<std::size_t> (i)] += toE (t.frame.bandDb[static_cast<std::size_t> (i)] + t.faderDb);
+                    bOn = true;
+                }
+                double sub = 0.0, up = 0.0;
+                for (int i = 3; i <= 5; ++i) sub += b[static_cast<std::size_t> (i)];
+                for (int i = 6; i <= 11; ++i) up += b[static_cast<std::size_t> (i)];
+                if (bOn && sub > 0.0) bassAudible.push_back (toDb (up) - toDb (sub));
+            }
+        if (norms.measured && ! basses.empty() && bassAudible.size() >= 10)
+        {
+            const double audible = medianOf (bassAudible);
+            if (audible < norms.bassAudible)
+                out.push_back ({ "bass-deep", "info", "bass", "The 808 / bass is mostly deep sub",
+                                 "Its 80 - 250 Hz (what phones, laptops and car speakers play) is " + fmt1 (-audible) + " dB under its 40 - 63 Hz. In 9 in 10 "
+                                 + std::string (norms.songs) + " it's " + fmt0 (-norms.bassAudible) + " dB under or more: on small speakers this 808 nearly disappears.",
+                                 "Only if the bass gets lost on phones or small speakers.",
+                                 { "Press FIX IT: Harmonics on " + joinNames (bassNamesAll) + " (Tone page) carry its note up where small speakers play it.",
+                                   "Or add a little saturation yourself, or raise it 1 - 2 dB around 100 - 150 Hz." }, bassNamesAll });
+        }
+        // The drums on one track against the whole mix, while they play. Released songs' kick, snare and hats together
+        // sit about 2.2 dB over the kick alone (rap: snare -2.7, hats -12.5, percussion -11.2 against the kick), so the
+        // kick's limit plus 2.2 dB.
+        if (norms.measured && ! kits.empty())
+        {
+            std::vector<double> kitVsMix;
+            for (const auto& m : moments)
+            {
+                if (m.mix.silent) continue;
+                double e = 0.0;
+                for (const auto& t : m.tracks)
+                {
+                    const auto key = keyOf (t);
+                    if (! isIn (kits, key) || ! activeIn (t, acc.at (key).maxLoud)) continue;
+                    e += toE (t.frame.loudness + t.faderDb + busOf (key));
+                }
+                if (e > 0.0) kitVsMix.push_back (toDb (e) - m.mix.loudness);
+            }
+            r.kitHashes = kits;
+            if (kitVsMix.size() >= 10)
+            {
+                const double level = medianOf (kitVsMix), aim = norms.kickVsMix + 2.2;
+                r.kitMeasured = true;
+                r.kitVsMixDb = level;
+                r.kitAimDb = aim;
+                std::vector<std::string> kitNames;
+                for (auto key : kits) kitNames.push_back (trackOf (key).name);
+                if (level < aim)
+                    out.push_back ({ "drums-low", level < aim - 3.0 ? "warn" : "info", "kick", "The drums sit low in the mix",
+                                     "While they play, " + joinNames (kitNames) + (kitNames.size() == 1 ? " is " : " are ") + fmt1 (-level)
+                                     + " dB under the whole mix. In 9 in 10 " + std::string (norms.songs) + " the drums (kick, snare and hats together) are about "
+                                     + fmt0 (-aim) + " dB under or closer: this low, the kick can't punch and the 808 and the vocal take over.",
+                                     level < aim - 3.0 ? "Yes: the beat won't hit." : "Only if the drums don't punch through.",
+                                     { "Press FIX IT: " + joinNames (kitNames) + " come" + (kitNames.size() == 1 ? "s" : "") + " up (its fader, then its Mixology Link's Trim once the fader is at the top).",
+                                       "Then let Mixology hear it again: if the vocal now sits too low for you, Balance brings it back." }, kitNames });
             }
         }
 

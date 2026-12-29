@@ -1695,3 +1695,26 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     other -9.8 -> -10.0; -10.4 -> -10.7 LUFS. Told them: clearer and less muddy yes; kick / 808 punch no (drums 1.5 dB
     down, 100-160 Hz down 1-2 dB); vocal in the master -5.4 vs released hip hop about -6 (right, the beat lost weight);
     raise the drums' Trim, press "Too loud" in Balance if the vocal still sits too high for them.
+  - Round 11 (2026-12-29): "why didnt mixology catch the drums being too quiet? also should i turn up the trim on the
+    808 thos are undetectable?", "why cant i hear the 808s on speakers?", "where do i find harmonics?". Answers: the
+    kick / 808 checks all needed a kick on its own track (theirs is inside 'Drums Transition Groove Grabber', perc,
+    fader +6); Balance did want the drums +2.2 but the fader was at the top, so it was a note under LEFT AS IT IS. No
+    808 Trim: their low end is sub-heavy vs released songs (sub +0.9, punch -2.3), deep sub doesn't play on small
+    speakers; Harmonics: TONE tab -> target box (top right) -> the 808 -> HARMONIC -> power on, Drive 35, Even/Odd
+    70/30, Tone 0, Mix 40 (what the bass-deep FIX IT sets).
+    Mixology 0.50.0:
+    - MixAnalysis section 3: kits = perc tracks named drum / drums / kit / drumkit / drumloop when no kick / snare /
+      hats track counts. "drums-low" (icon kick): median (kit K-loudness + fader + bus - mix loudness) over moments
+      the kit plays < norms.kickVsMix + 2.2 (released rap kick + snare -2.7 + hats -12.5 + perc -11.2 = kick + 2.2 dB):
+      rap -5.8, pop / electronic -8.8; warn 3 dB further. Report kitHashes, kitMeasured, kitVsMixDb, kitAimDb.
+      bassAudible is measured without a kick too (own loop over moments) and bass-deep is emitted after the kick block,
+      its first step "Press FIX IT: Harmonics on ...".
+    - MixPlanner: trimRest (plan, ch, name, role, rest, why): what a fader's +6 dB top keeps back -> Change kind
+      "trim" (from / to = the Link's Trim, fromText / toText "Trim +x dB"), else a note. Used by planBalance and the
+      FIX IT fader moves. makeFixPlan "drums-low": the kit tracks up min(4, aim - level + 1) minus what they moved
+      since (movedSince now adds trimDb - trimAtAnalysis). hasFix and toolForPoint (balance) know it.
+    - ChannelNow trimKnown / trimDb / hasTrimAtAnalysis / trimAtAnalysis; BridgeHub fills them (AtAnalysis.trims ->
+      trimsAtAnalysis, this session only, not saved). applyCurrentPlan: kind "trim" -> registry.requestTrim + History
+      HWhat::trim; LastApply.trims for planUndo. tools.js KIND_LABEL trim: "Trim".
+    - Tests: [fixit] "the drums on one track, quiet in the mix ..." (drums-low said, bass-deep without a kick, FIX IT a
+      Trim row not a fader, nothing more once the Trim moved, Balance's Trim row); bass-deep step wording.

@@ -76,6 +76,10 @@ namespace mixology::mix
         bool musicBus = false;     // the music group you marked: the instruments play through it
         bool locked = false;       // protected (padlock)
         bool hasLink = false;      // a Mixology Link sits on it (its Assist EQ can be set)
+        bool trimKnown = false;    // v0.50: that Link's Trim now (dB): a raise the fader can't take (+6 dB at the top)
+        double trimDb = 0.0;       //        goes there; and when Analyze Mix listened (a Trim moved since counts like
+        bool hasTrimAtAnalysis = false;   // a fader moved since)
+        double trimAtAnalysis = 0.0;
         AssistSettings assist;     // that Link's Assist EQ now
         bool assistAtAnalysisKnown = false;   // ... and when Analyze Mix listened (the advice heard the mix with it)
         AssistSettings assistAtAnalysis;
