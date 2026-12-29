@@ -1280,6 +1280,12 @@ namespace mixology::mix
                                      "Only if the kick doesn't come through.",
                                      { "Raise " + joinNames ({ kickNames.front() }) + " 2 - 3 dB or turn the 808 down 1 - 2 dB, or bring out the kick's click around 2 - 4 kHz." }, names });
             }
+            if (kickVsMix.size() >= 10 && kickCrest.size() >= 10)
+            {
+                r.kickMeasured = true;
+                r.kickVsMixDb = medianOf (kickVsMix);
+                r.kickCrestDb = medianOf (kickCrest);
+            }
             if (norms.measured && kickVsMix.size() >= 10)
             {
                 const double level = medianOf (kickVsMix);

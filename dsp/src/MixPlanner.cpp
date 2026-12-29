@@ -4,6 +4,7 @@
 #include "mixology/ProcDsp.h"
 
 #include <algorithm>
+#include <functional>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -3020,6 +3021,229 @@ namespace mixology::mix
         const auto w = weightsFor (styleKey);
         const auto it = w.instruments.find (role);
         return it == w.instruments.end() ? 0.0 : it->second;
+    }
+
+    // ---- v0.47 the Mix Assistant's FIX IT ------------------------------------------------------------------------
+    bool hasFix (const std::string& id)
+    {
+        static const std::set<std::string> ids { "phase", "punch-light", "punch-heavy", "sub-heavy", "bass-deep", "kick-soft", "kick-bass", "kick-low",
+                                                 "kick-quiet", "bass-loud", "bass-quiet", "dull", "bright", "bass-light", "bass-heavy", "harsh", "mud",
+                                                 "highpass", "low-wide" };
+        return ids.count (id) != 0;
+    }
+
+    Plan makeFixPlan (const std::string& id, const Report& r, const std::vector<ChannelNow>& channels, const MixNow& mix)
+    {
+        Plan plan;
+        plan.tool = Tool::polish;
+        plan.title = "Fix it";
+        if (! r.valid)
+        {
+            plan.summary = "Press Analyze Mix first and play the song for 20 - 60 seconds.";
+            return plan;
+        }
+        plan.valid = true;
+        for (const auto& s : r.suggestions)
+            if (s.id == id) plan.title = "Fix it: " + s.title;
+        const Lookup look (channels);
+        auto dev = [&r] (int from, int to) {
+            double d = 0.0;
+            int n = 0;
+            for (int b = from; b <= to && b < static_cast<int> (r.mixBands.size()) && b < static_cast<int> (r.targetBands.size()); ++b, ++n)
+                d += r.mixBands[static_cast<std::size_t> (b)] - r.targetBands[static_cast<std::size_t> (b)];
+            return n > 0 ? d / n : 0.0;
+        };
+        // The tracks of a role with a Mixology Link Mixology can set (its processing known).
+        auto withLink = [&] (std::initializer_list<Role> roles) {
+            std::vector<std::pair<const TrackReport*, const ChannelNow*>> v;
+            for (const auto& tr : r.tracks)
+            {
+                if (! counts (tr) || std::find (roles.begin(), roles.end(), tr.role) == roles.end()) continue;
+                const auto* ch = look.of (tr);
+                if (ch != nullptr && ch->hasProc && ! ch->sharedName) v.push_back ({ &tr, ch });
+            }
+            return v;
+        };
+        auto none = [&] (const std::string& why) { plan.summary = why; return plan; };
+
+        // Points a smart tool fixes already: only that tool's changes for this point.
+        auto only = [&] (Tool tool, const std::function<bool (const Change&)>& keep) {
+            Plan p = makePlan (tool, r, channels, mix);
+            for (auto& c : p.changes)
+                if (keep (c)) plan.changes.push_back (std::move (c));
+            plan.notes = p.notes;
+        };
+        if (id == "mud") only (Tool::cleanUp, [] (const Change& c) { return c.kind == "mud"; });
+        else if (id == "highpass") only (Tool::cleanUp, [] (const Change& c) { return c.kind == "lowcut"; });
+        else if (id == "low-wide")
+            only (Tool::polish, [] (const Change& c) { return std::any_of (c.proc.begin(), c.proc.end(), [] (const auto& x) { return x.first == proc::stLow; }); });
+        else if (id == "dull" || id == "bright" || id == "bass-light" || id == "bass-heavy" || id == "harsh")
+        {
+            // The whole mix's tone: Tone Balance on Mixology itself (the Stereo Out), like Polish does it, about 60 % of
+            // the way (a broad knob over the whole mix: the rest is the tracks' job).
+            const auto tone = toneAgainstStyle (r);
+            if (! mix.known || ! tone.valid) return none ("Mixology on the Stereo Out has to hear the mix for this one: put it on the {daw:master} channel and play the song.");
+            const int knob = id == "harsh" ? proc::tbPresence : (id == "dull" || id == "bright") ? proc::tbAir : proc::tbWarmth;
+            const double diff = id == "harsh" ? tone.presence : (id == "dull" || id == "bright") ? tone.air : tone.low;
+            const auto& at = mix.atAnalysisKnown ? mix.atAnalysis : mix.now;
+            const bool onAt = pv (at, proc::tbOn) > 0.5f, onNow = pv (mix.now, proc::tbOn) > 0.5f;
+            const double base = onAt ? pv (at, knob) : 0.0;
+            const double want = std::clamp (roundHalf (base - std::clamp (diff * 0.6, -3.0, 3.0)), -6.0, 6.0);
+            const double nowV = onNow ? pv (mix.now, knob) : 0.0;
+            if (std::abs (want - nowV) < 0.5) return none ("Tone Balance on the whole mix is there already: play the song so Mixology hears it again.");
+            Change c;
+            c.name = "Full Mix";
+            c.kind = "tone";
+            c.fullMix = true;
+            c.page = pageKey (Page::tone);
+            c.proc = { { proc::tbOn, 1.0f } };
+            if (! onNow)
+                for (int k : { proc::tbWarmth, proc::tbPresence, proc::tbAir })
+                    if (k != knob) c.proc.push_back ({ k, 0.0f });
+            c.proc.push_back ({ knob, static_cast<float> (want) });
+            c.from = nowV;
+            c.to = want;
+            c.fromText = toneLabel (knob) + signedDb (nowV);
+            c.toText = toneLabel (knob) + signedDb (want);
+            c.why = "the whole mix's " + std::string (knob == proc::tbAir ? "top end" : knob == proc::tbPresence ? "upper mids" : "low end") + " is "
+                    + fmt1 (std::abs (diff)) + " dB " + (diff < 0.0 ? "under" : "over") + " " + r.style.name + "'s";
+            plan.changes.push_back (std::move (c));
+        }
+        else if (id == "phase")
+        {
+            // Each track that cancels itself in mono: its Link flips the right side (one that is flipped already gets it
+            // back: that was the cause).
+            const Suggestion* sg = nullptr;
+            for (const auto& s : r.suggestions)
+                if (s.id == "phase") sg = &s;
+            if (sg == nullptr) return none ("Analyze Mix doesn't hear a track that cancels itself in mono any more.");
+            for (const auto& tr : r.tracks)
+            {
+                if (std::find (sg->tracks.begin(), sg->tracks.end(), tr.name) == sg->tracks.end()) continue;
+                const auto* ch = look.of (tr);
+                if (ch == nullptr || ! ch->hasProc || ch->sharedName) continue;
+                const bool flipped = pv (ch->proc, proc::stFlip) > 0.5f;
+                Change c;
+                c.hash = ch->hash; c.name = tr.name; c.role = tr.role; c.kind = "width"; c.page = pageKey (Page::stereo);
+                c.proc = { { proc::stOn, 1.0f }, { proc::stFlip, flipped ? 0.0f : 1.0f } };
+                c.fromText = flipped ? "Right side flipped" : "As recorded";
+                c.toText = flipped ? "As recorded" : "Right side flipped";
+                c.why = "its left and right sides work against each other (they cancel in mono)";
+                plan.changes.push_back (std::move (c));
+            }
+        }
+        else if (id == "kick-low" || id == "kick-quiet" || id == "bass-loud" || id == "bass-quiet")
+        {
+            // Faders: the kick up (kick-low), or the 808 / bass to where released songs have it against the kick.
+            std::vector<const TrackReport*> kicks, basses;
+            for (const auto& tr : r.tracks)
+            {
+                if (! counts (tr)) continue;
+                if (tr.role == Role::kick) kicks.push_back (&tr);
+                if (tr.role == Role::bass) basses.push_back (&tr);
+            }
+            double kE = 0.0, bE = 0.0;
+            for (const auto* k : kicks) kE += toE (k->loudness + movedSince (look.of (*k)));
+            for (const auto* b : basses) bE += toE (b->loudness + movedSince (look.of (*b)));
+            double move = 0.0;
+            std::vector<const TrackReport*> who;
+            std::string why;
+            if (id == "kick-low")
+            {
+                who = kicks;
+                move = r.kickMeasured && r.kickVsMixDb < -8.0 ? std::min (4.0, -8.0 - r.kickVsMixDb + 1.0) : 2.0;
+                why = "the kick sits low in the mix against released songs";
+            }
+            else if (kE > 0.0 && bE > 0.0)
+            {
+                const double gap = toDb (bE) - toDb (kE), aim = instrumentAimDb (r.style.key, Role::bass) - instrumentAimDb (r.style.key, Role::kick);
+                who = basses;
+                move = std::clamp (aim - gap, -6.0, 6.0);
+                why = "the 808 / bass against the kick, where released " + r.style.name + " songs have it (" + fmt1 (std::abs (aim)) + " dB "
+                      + (aim < 0.0 ? "under" : "over") + " the kick)";
+            }
+            if (std::abs (move) < 0.5) return none ("The kick and the 808 already sit where released songs have them (faders moved since Mixology listened count).");
+            for (const auto* tr : who)
+            {
+                const auto* ch = look.of (*tr);
+                if (! movable (ch)) { plan.notes.push_back (quoted (tr->name) + " is protected or its fader wasn't read: move it by " + signedDb (move) + " yourself."); continue; }
+                Change c;
+                c.hash = ch->hash; c.name = tr->name; c.role = tr->role; c.kind = "level";
+                c.from = ch->faderDb;
+                c.wanted = std::min (c.from + move, kMaxFaderDb);
+                c.to = std::min (c.from + std::clamp (move, -kMaxMoveDb, kMaxMoveDb), kMaxFaderDb);
+                c.why = why;
+                if (std::abs (c.to - c.from) >= 0.05) plan.changes.push_back (std::move (c));
+            }
+        }
+        else if (id == "kick-soft")
+        {
+            for (const auto& [tr, ch] : withLink ({ Role::kick }))
+            {
+                if (pv (ch->proc, proc::transOn) > 0.5f) { plan.notes.push_back (quoted (tr->name) + ": its Transient shaper is on already: turn its Attack up yourself."); continue; }
+                Change c;
+                c.hash = ch->hash; c.name = tr->name; c.role = tr->role; c.kind = "trans"; c.page = pageKey (Page::dynamics);
+                c.proc = { { proc::transOn, 1.0f }, { proc::transAttack, 30.0f }, { proc::transSustain, 0.0f }, { proc::transSpeed, 10.0f },
+                           { proc::transOut, 0.0f }, { proc::transMix, 100.0f }, { proc::transFocus, 0.0f } };
+                c.fromText = "Off";
+                c.toText = "Attack +30 %";
+                c.why = "its hits are flattened: more attack brings the snap back";
+                plan.changes.push_back (std::move (c));
+            }
+        }
+        else if (id == "bass-deep")
+        {
+            for (const auto& [tr, ch] : withLink ({ Role::bass }))
+            {
+                if (pv (ch->proc, proc::harmOn) > 0.5f) { plan.notes.push_back (quoted (tr->name) + ": its Harmonics are on already: turn their Drive up yourself."); continue; }
+                Change c;
+                c.hash = ch->hash; c.name = tr->name; c.role = tr->role; c.kind = "harm"; c.page = pageKey (Page::tone);
+                c.proc = { { proc::harmOn, 1.0f }, { proc::harmDrive, 35.0f }, { proc::harmEvenOdd, 70.0f }, { proc::harmTone, 0.0f }, { proc::harmMix, 40.0f } };
+                c.fromText = "Off";
+                c.toText = "Harmonics: Drive 35 %, Mix 40 %";
+                c.why = "it's mostly deep sub: harmonics carry its notes on phones and small speakers";
+                plan.changes.push_back (std::move (c));
+            }
+        }
+        else if (id == "punch-light" || id == "punch-heavy" || id == "sub-heavy" || id == "kick-bass")
+        {
+            Rules R (r, look, channels, plan, false);
+            const auto bassTracks = withLink ({ Role::bass });
+            if (id == "kick-bass")
+            {
+                // A small dip in the 808 where the kick punches (the kick's loudest band, 50 - 125 Hz).
+                const TrackReport* kick = nullptr;
+                for (const auto& tr : r.tracks)
+                    if (counts (tr) && tr.role == Role::kick && (kick == nullptr || tr.loudness > kick->loudness)) kick = &tr;
+                int peak = 6;
+                if (kick != nullptr)
+                    for (int b = 4; b <= 8; ++b)
+                        if (kick->bands[static_cast<std::size_t> (b)] > kick->bands[static_cast<std::size_t> (peak)]) peak = b;
+                Fix f;
+                f.job = Job::low; f.from = peak - 1; f.to = peak + 1; f.band = 1; f.type = 0; f.hz = bandHz (peak); f.q = 1.4; f.gain = -2.5;
+                f.why = "makes room for the kick's punch at " + hzText (bandHz (peak));
+                f.didEq = "made room for the kick ({db} at " + hzText (bandHz (peak)) + ")";
+                for (const auto& [tr, ch] : bassTracks) eqFix (R, *tr, *ch, f);
+            }
+            else
+            {
+                const double d = id == "sub-heavy" ? dev (3, 5) : dev (6, 8);
+                Fix f;
+                f.job = Job::low;
+                if (id == "sub-heavy") { f.from = 3; f.to = 5; f.band = 0; f.type = 1; f.hz = 50.0; f.q = 0.7; f.gain = -std::clamp (roundHalf (d * 0.6), 1.5, 4.0); }
+                else { f.from = 6; f.to = 8; f.band = 1; f.type = 0; f.hz = 100.0; f.q = 0.9; f.gain = id == "punch-light" ? std::clamp (roundHalf (-d * 0.6), 1.0, 3.0)
+                                                                                                                   : -std::clamp (roundHalf (d * 0.6), 1.0, 3.0); }
+                f.why = id == "sub-heavy" ? "less deep sub (40 - 63 Hz): felt more than heard, it uses up loudness"
+                      : id == "punch-light" ? "more punch at 80 - 125 Hz, the part phones and car speakers play" : "less boom at 80 - 125 Hz";
+                f.didEq = id == "sub-heavy" ? "took some deep sub out ({db} under 50 Hz)" : id == "punch-light" ? "added punch ({db} at 100 Hz)" : "took some boom out ({db} at 100 Hz)";
+                auto tracks = bassTracks;
+                if (tracks.empty()) tracks = withLink ({ Role::kick });   // no 808 / bass with a Link: the kick
+                for (const auto& [tr, ch] : tracks) eqFix (R, *tr, *ch, f);
+            }
+        }
+        if (plan.changes.empty() && plan.summary.empty())
+            plan.summary = plan.notes.empty() ? "Nothing Mixology can set for this one: the tracks it's about need Mixology Link (or it's done already)." : plan.notes.front();
+        return plan;
     }
 
     std::optional<Tool> toolFromKey (const std::string& k)

@@ -1628,3 +1628,23 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       (old +1.3 dB 808 = warn, k808AtBalance = none, -6 dB = bass-quiet, aims). 276 + 285 pass; plug-in compiled on
       Linux against JUCE (apt: libasound2-dev libcurl4-openssl-dev libfreetype-dev libx11/xcomposite/xcursor/xext/
       xinerama/xrandr/xrender-dev libgl-dev libgtk-3-dev libwebkit2gtk-4.1-dev; build dir scratch mix-plug).
+  - Round 7 (2026-12-29, the user with a "The bass punch is light" card: "all of these kind of suggestions should have
+    auto fixes! yes the 808 is on its own track"). Mixology 0.48.0:
+    - mix::makeFixPlan (id, report, channels, mix) / hasFix (id) in MixPlanner: a Plan (tool polish, title "Fix it: <card
+      title>") with only that point's changes. mud / highpass: Clean Up's "mud" / "lowcut" changes; low-wide: Polish's
+      changes that touch stLow; dull / bright / bass-light / bass-heavy / harsh: Full Mix Tone Balance knob,
+      base - clamp(diff * 0.6, +-3) rounded to 0.5, clamp +-6 (needs mix.known); phase: stOn 1 + stFlip toggled;
+      kick-low: kick fader min(4, -8 - kickVsMixDb + 1) (else +2); kick-quiet / bass-loud / bass-quiet: bass faders
+      clamp(aim - gap, +-6) (movedSince counted); kick-soft: transient shaper on the kick (attack +30); bass-deep:
+      Harmonics on the bass (drive 35, mix 40); punch-light / punch-heavy: bell 100 Hz Q 0.9 +-clamp(0.6 x dev, 1..3);
+      sub-heavy: low shelf 50 Hz -clamp(0.6 x dev, 1.5..4); kick-bass: -2.5 dB bell Q 1.4 at the kick's loudest band
+      (bands 4-8) on the bass tracks. EQ ones go through eqFix (pickBand: a free band, never one in use) on the bass
+      tracks with a Link, else the kick tracks. No change -> summary says why.
+    - Report gained kickMeasured / kickVsMixDb / kickCrestDb (set in section 3) for the fader and shaper amounts.
+    - BridgeHub: "fixPoint" {id} (and "fixPhase", same path with id "phase") -> makeFixPlan -> applyCurrentPlan with
+      every change picked (History + planUndo); each suggestion carries fix: hasFix (id). sheets.js: one generic FIX IT
+      on any card with fix && !done (replaces the phase-only one); DONE + the info in green. Mock knows fixPoint.
+    - Tests: [fixit] (46 assertions). 278 + 285 pass; plug-in + Link compiled on Linux.
+    - Same day the user asked whether the EQ should have more than 6 points (wanted 70, 100 and 120 Hz). Answer: every
+      band goes 20 Hz - 20 kHz and any shape, so move bands; 70/100/120 are within one octave, one bell ~95 Hz Q ~0.8
+      covers it. Not adding bands (locked look; param layout).

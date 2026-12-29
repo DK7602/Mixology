@@ -204,6 +204,10 @@ namespace mixology::mix
         Style style;
         std::vector<TrackReport> tracks;
         std::vector<Suggestion> suggestions;
+        // The kick while it hits (v0.47, for the points' FIX IT): its level against the whole mix and how far its peaks
+        // stand over its body (dB, the middle value), when Mixology Link hears a kick on its own.
+        bool kickMeasured = false;
+        double kickVsMixDb = 0.0, kickCrestDb = 0.0;
         std::vector<double> mixBands;     // average mix spectrum (dB), and the style's target, both
         std::vector<double> targetBands;  // normalised to the same overall level
         double mixLoudness = -120.0, mixPeak = -120.0, mixCorrelation = 1.0, mixBalance = 0.0;

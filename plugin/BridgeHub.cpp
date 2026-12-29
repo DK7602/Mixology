@@ -1881,6 +1881,7 @@ juce::var BridgeHub::analysisState() const
             if (auto* so = v.getDynamicObject())
             {
                 so->setProperty ("tool", juce::String (toolForPoint (sg.id)));   // the smart tool that fixes it
+                so->setProperty ("fix", mixology::mix::hasFix (sg.id));          // v0.47: its own FIX IT (only this point's changes)
                 if (auto it = donePoints.find (sg.id); it != donePoints.end() && it->second.done)
                 {
                     so->setProperty ("done", true);   // ... and it did, since Mixology listened
@@ -2421,56 +2422,35 @@ juce::var BridgeHub::command (const juce::String& name, const juce::var& arg)
                    "Saturation with it, so it sounds the same, only at a normal level. Play the song for about 20 seconds so Mixology hears the new levels, "
                    "then open this tool again.";
     }
-    else if (name == "fixPhase")
+    else if (name == "fixPoint" || name == "fixPhase")
     {
-        // v0.47 the Mix Assistant's FIX IT on "... cancels itself in mono": Mixology Link on each named track flips its
-        // right side (Stereo: Flip right side, Stereo switched on), applied like a smart tool's change: it goes into the
-        // History and the undo. A track whose right side is flipped already gets it flipped back (that was the cause).
-        mixology::mix::Plan p;
-        p.tool = mixology::mix::Tool::polish;
-        p.valid = true;
-        auto& registry = mixology::link::processRegistry();
-        const auto links = registry.links (mixology::link::nowMs());
-        juce::Array<juce::var> picked;
-        std::vector<std::string> names, noLink;
-        if (const auto* list = arg.getProperty ("tracks", juce::var()).getArray())
-            for (const auto& v : *list)
-            {
-                const auto trackName = v.toString().toStdString();
-                const auto tr = std::find_if (report.tracks.begin(), report.tracks.end(), [&] (const auto& x) { return x.name == trackName; });
-                if (tr == report.tracks.end()) continue;
-                const auto* l = uniqueLink (links, tr->hash);
-                mixology::proc::Values nowValues {};
-                if (l == nullptr || ! registry.readProc (l->slot, l->generation, nowValues)) { noLink.push_back (trackName); continue; }
-                const bool flipped = nowValues[static_cast<std::size_t> (mixology::proc::stFlip)] > 0.5f;
-                mixology::mix::Change c;
-                c.hash = tr->hash;
-                c.name = trackName;
-                c.role = tr->role;
-                c.kind = "width";
-                c.page = "stereo";
-                c.proc = { { mixology::proc::stOn, 1.0f }, { mixology::proc::stFlip, flipped ? 0.0f : 1.0f } };
-                c.fromText = flipped ? "Right side flipped" : "As recorded";
-                c.toText = flipped ? "As recorded" : "Right side flipped";
-                c.why = "its left and right sides work against each other (they cancel in mono)";
-                picked.add (static_cast<int> (p.changes.size()));
-                p.changes.push_back (std::move (c));
-                names.push_back ("'" + trackName + "'");
-            }
-        if (p.changes.empty())
-            r = { false, noLink.empty() ? "Analyze Mix again first: Mixology doesn't know these tracks yet."
-                                        : "Mixology Link on that track didn't answer (or it's older than this Mixology): play the song once, or update the Sonicology Beta, then press FIX IT again." };
+        // v0.47 the Mix Assistant's FIX IT: only the changes that fix that one point (mix::makeFixPlan), applied like a
+        // smart tool's plan: into the History and the undo.
+        const auto id = name == "fixPhase" ? std::string ("phase") : arg.getProperty ("id", juce::var()).toString().toStdString();
+        if (bridge.applying())
+            r = { false, "Mixology is still moving faders (" + bridge.planProgress().what + "): press FIX IT again in a moment." };
         else
         {
-            std::string joined;
-            for (std::size_t i = 0; i < names.size(); ++i) joined += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
-            p.title = "Fix it: flip the right side of " + joined;
-            currentPlan = std::move (p);
-            ++currentPlanId;
-            r = applyCurrentPlan (juce::var (picked), false, false, info);
-            if (r.ok)
-                info = "Done: " + joined + (names.size() == 1 ? " plays" : " play") + " with both sides together now. Check it on the Stereo page with MONO CHECK; "
-                       "undo it in the History if it sounds odd in stereo. Analyze Mix again (or let Auto Analyze hear it) and the point goes.";
+            auto p = mixology::mix::makeFixPlan (id, report, channelsNow(), mixNow());
+            if (! p.valid || p.changes.empty())
+                r = { false, p.summary.empty() ? std::string ("Nothing Mixology can set for this one.") : p.summary };
+            else
+            {
+                juce::Array<juce::var> picked;
+                for (int i = 0; i < static_cast<int> (p.changes.size()); ++i) picked.add (i);
+                std::vector<std::string> what;
+                for (const auto& c : p.changes)
+                    what.push_back ((c.fullMix ? std::string ("the Full Mix") : "'" + c.name + "'") + (c.toText.empty() ? std::string() : ": " + c.toText)
+                                    + (c.kind == "level" ? ": fader " + juce::String (c.to - c.from, 1).toStdString() + " dB" : std::string()));
+                std::string joined;
+                for (std::size_t k = 0; k < what.size() && k < 4; ++k) joined += (k == 0 ? "" : "; ") + what[k];
+                if (what.size() > 4) joined += "; and " + std::to_string (what.size() - 4) + " more";
+                currentPlan = std::move (p);
+                ++currentPlanId;
+                r = applyCurrentPlan (juce::var (picked), false, false, info);
+                if (r.ok)
+                    info = "Done: " + joined + ". Play the song for about 20 seconds so Mixology hears it (the point goes when it's fixed); undo it in the History.";
+            }
         }
     }
     else if (name == "vocalTaste")

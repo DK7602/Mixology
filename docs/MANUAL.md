@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.47.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.48.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -361,8 +361,8 @@ What it looks at:
   Flip right side): it stays wide in stereo and full in mono. Check it with MONO CHECK; undo it in the History if it
   sounds odd in stereo, and remove the widener instead.
 - **The 808 / bass against the kick**: when the 808 plays clearly louder (or quieter) against the kick than in
-  released songs of your genre ("The 808 / bass is loud against the kick"), **OPEN BALANCE** turns it to where
-  released songs have it.
+  released songs of your genre ("The 808 / bass is loud against the kick"), **FIX IT** (or **OPEN BALANCE**) turns it
+  to where released songs have it.
 - **Low rumble** in tracks that don't need low end (vocals, keys...): a low cut makes room.
 - **Stereo**: low end that isn't centred; tracks or a mix that could fall apart in mono.
 - **Left / right balance**: a mix that is louder on one side, and the tracks pulling it there (for example
@@ -372,6 +372,29 @@ What it looks at:
 - **Tracks you can hardly hear**, tracks running very hot, and headroom for Masterology.
 - **Channels without Mixology Link**: listed, so you know what the advice leaves out. The list comes from the channels
   Analyze Mix reads at the start, so renamed or deleted tracks drop out of it.
+
+**FIX IT on a point** (since 0.48). Most points have their own **FIX IT** button. It makes only the changes for that
+one point, on the tracks it names, and nothing else; like a smart tool's Apply, the change goes into the History, so
+you can undo it there. Then play the song for about 20 seconds: when the point is fixed, it goes (with Auto Analyze
+on), or press Analyze Mix. What each one does:
+
+| Point | What FIX IT does |
+| --- | --- |
+| Muddy low mids, low rumble | Clean Up's cuts for it (the mud cuts, or the low cuts) |
+| Dull or very bright top, harsh, too much or too little low end | The Full Mix's Tone Balance knob, part of the way toward your style |
+| The bass punch is light / boomy | A bell around 100 Hz on the 808 / bass tracks (up for light, down for boomy), in a free EQ band |
+| Lots of deep sub | A low shelf at 50 Hz turned down on the 808 / bass tracks |
+| Kick and bass fight for the low end | The 808 / bass dips a little where the kick hits hardest |
+| The kick sits low in the mix | The kick's fader up (at most 4 dB) |
+| The kick hides under the bass, the 808 is loud (or quiet) against the kick | The 808 / bass faders to where released songs have them |
+| The kick's hits are flattened | Dynamics' transient shaper on the kick: more attack |
+| The 808 / bass is mostly deep sub | Tone's Harmonics on the 808 / bass, so phones and car speakers play its note |
+| Low end not centred | Polish's change for it (the low end made mono) |
+| A track cancels itself in mono | The track's right side flipped (Stereo page) |
+
+The EQ and Tone changes need Mixology Link on those tracks (the Full Mix's on the Stereo Out). If a change can't be
+made (no Link, all six EQ bands in use, a fader Mixology can't move), FIX IT says why and changes nothing. A point
+without FIX IT (vocal level, words covered, panning) has the smart tool button that fixes it.
 
 **Auto Analyze** (the switch under the advice, after your first Analyze Mix): whenever the song plays, Mixology
 keeps listening and checks the advice every 15 seconds; the cards change only when the advice really changed ("Auto

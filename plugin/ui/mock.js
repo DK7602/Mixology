@@ -84,7 +84,7 @@
         { ...sg("vocal-pocket", "warn", "mic", "Instruments cover the vocal's words", "'Keys' and 'Snare' are nearly as loud as the vocal at 1.6 - 4 kHz while it sings: the range where words are understood.",
           "Yes, if lyrics get lost in busy parts.", ["Dip 'Keys' and 'Snare' 2 - 3 dB around 2 - 3 kHz (a medium EQ bell), or pan them a little off-centre.", "Vocal Pocket (left of the analyzer) makes these dips for you, in each track's Mixology Link."], ["Keys", "Snare"]),
           tool: "pocket", ...(B.pocketDone ? { done: true, doneWhat: "'Keys' Assist EQ, 'Snare' Assist EQ" } : {}) },
-        { tool: "clean", ...sg("highpass", "info", "lowcut", "Low rumble in tracks that don't need it", "'Adlibs' has a lot of energy in the lowest lows. It adds mud and fights the kick and bass without being heard as part of the sound.",
+        { tool: "clean", fix: true, ...sg("highpass", "info", "lowcut", "Low rumble in tracks that don't need it", "'Adlibs' has a lot of energy in the lowest lows. It adds mud and fights the kick and bass without being heard as part of the sound.",
           "Usually yes: it's free headroom and a cleaner low end.", ["Put a low cut (high-pass) on it: about 80 - 100 Hz for vocals, 60 - 80 Hz for guitars, 40 - 50 Hz for keys and synths."], ["Adlibs"]) },
         { tool: "clean", limit: "Clean Up's mud dips are at their limit on 'Keys' and 'Pad' (vocals 4 dB, instruments 6 dB) and the mix still has 5.7 dB more 200 - 500 Hz than Hip Hop - Modern Clean. The rest is in those tracks' own sound: on a vocal, Voxology's Tone EQ (or a little more distance from the mic next time you record); on an instrument, AUTO on its EQ page, or a little less of it in the mix.",
           ...sg("mud", "warn", "freq", "Muddy low mids (200 - 500 Hz)", "The mix has 5.7 dB more 200 - 500 Hz than Hip Hop - Modern Clean usually does. Too much there sounds boxy and cloudy.",
@@ -331,6 +331,7 @@
       B.plan = { ...hd, groupHints: (value === "auto" || value === "balance") && !busSet ? ["Pad"] : [], id: B.planId, tool: value, title, valid: true, summary: `${changes.length} changes for ${window.__mixStyle || "Hip Hop - Modern Clean"}: levels: the hats -3.4 dB, the kick -1.5 dB; pans: 2 tracks; 1 low cut, 1 mud dip; 2 pocket dips.`, notes, first, changes };
       return { ok: true, plan: B.plan };
     }
+    if (name === "fixPoint") return { ok: true, info: `Done: the change for '${arg && arg.id}' is in. Play the song for about 20 seconds so Mixology hears it (the point goes when it's fixed); undo it in the History.` };
     if (name === "fixPhase") return { ok: true, info: `Done: ${(arg && arg.tracks || []).map((n) => `'${n}'`).join(" and ")} plays with both sides together now. Check it on the Stereo page with MONO CHECK; undo it in the History if it sounds odd in stereo. Analyze Mix again (or let Auto Analyze hear it) and the point goes.` };
     if (name === "fixHot") return { ok: true, info: "Done: each Voxology whose vocal came in too hot turned its Input down to about -6 dB peaks and moved its gate, Rider, Compressor and Saturation with it, so it sounds the same, only at a normal level. Play the song for about 20 seconds so Mixology hears the new levels, then open this tool again." };
     if (name === "vocalTaste" && arg && arg.hash) {

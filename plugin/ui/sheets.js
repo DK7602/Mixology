@@ -600,18 +600,19 @@ export function openSuggestion(app, sg, opts = {}) {
     el("span", "", row, { fontSize: "16px", color: "var(--text-dim)" }).textContent = sg.done
       ? `${toolName} has nothing more to do here.` : `${toolName} works out these changes for you: see each one, then Apply.`;
   }
-  // v0.47 FIX IT for a track that cancels itself in mono: its Mixology Link flips its right side (undo in the History).
-  if (sg.id === "phase" && sg.tracks && sg.tracks.length && !sg.done) {
+  // v0.47 FIX IT: only the changes that fix this point (an EQ, Tone, Dynamics or Stereo move in the tracks' Mixology
+  // Links, a fader, the whole mix's Tone Balance), applied at once; undo in the History.
+  if (sg.fix && !sg.done) {
     const row = el("div", "", body, { display: "flex", alignItems: "center", gap: "12px", margin: "0 0 16px" });
     const fix = el("button", "small-btn red", row, { height: "46px", fontSize: "19px", fontWeight: "600", padding: "0 24px", flex: "none" });
     fix.textContent = "FIX IT";
     const said = el("span", "", row, { fontSize: "16px", color: "var(--text-dim)" });
-    said.textContent = `Flips the right side of ${sg.tracks.map((n) => `'${n}'`).join(", ")} in Mixology Link. Undo it in the History.`;
+    said.textContent = "Mixology makes the change for you (only this point). Undo it in the History.";
     fix.addEventListener("click", async () => {
       fix.disabled = true;
-      const r = await app.command("fixPhase", { tracks: sg.tracks });
+      const r = await app.command(sg.id === "phase" ? "fixPhase" : "fixPoint", { id: sg.id, tracks: sg.tracks });
       fix.disabled = false;
-      if (r && r.ok) { fix.textContent = "DONE"; fix.disabled = true; said.textContent = r.info || r.message || "Done: check it with MONO CHECK on the Stereo page."; }
+      if (r && r.ok) { fix.textContent = "DONE"; fix.disabled = true; said.textContent = r.info || "Done: play the song so Mixology hears it."; said.style.color = "var(--green)"; }
       else if (r) said.textContent = r.message || "That didn't work: play the song once and press FIX IT again.";
     });
   }

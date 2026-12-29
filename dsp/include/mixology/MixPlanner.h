@@ -126,6 +126,7 @@ namespace mixology::mix
         the bass / 808 is measured on released songs (rap -5.5, trap -4, pop and electronic -2.5). */
     double instrumentAimDb (const std::string& styleKey, Role role);
 
+
     struct Change
     {
         std::uint32_t hash = 0;
@@ -188,6 +189,13 @@ namespace mixology::mix
     constexpr double kMaxFaderDb = 6.0;   // top of a Cubase channel fader
 
     Plan makePlan (Tool, const Report&, const std::vector<ChannelNow>&, const MixNow& mix = {});
+
+    /** A Mix Assistant point's own FIX IT (v0.47): only the changes that fix that point (an EQ, Tone, Dynamics or Stereo
+        move in the tracks' Mixology Links, a fader, the Full Mix's Tone Balance, or that tool's changes for it), applied
+        like a tool's plan (History, undo). No changes: plan.summary says why. */
+    Plan makeFixPlan (const std::string& pointId, const Report&, const std::vector<ChannelNow>&, const MixNow& mix = {});
+    /** The points makeFixPlan knows how to fix. */
+    bool hasFix (const std::string& pointId);
 
     /** AUTO on a processing page: the same rules Polish and Auto Mix use, for that page's controls on one track (its
         name hash; 0 = the Full Mix: refused, the line says to pick a track). Only that track's processing changes, and

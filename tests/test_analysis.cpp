@@ -1024,6 +1024,85 @@ namespace
     }
 }
 
+TEST_CASE ("FIX IT: each Mix Assistant point gets only the changes that fix it", "[plan][fixit]")
+{
+    using mixology::mix::makeFixPlan;
+    using mixology::mix::hasFix;
+    const auto choir = shaped ([] (int b) { return bump (b, 18, 5.0, -24.0); }, 8.0, 0.9);                      // cancels in mono
+    const auto squashedKick = shaped ([] (int b) { return std::max (bump (b, 5, 2.0, -12.0), bump (b, 22, 2.0, -30.0)); }, 4.0);
+    const auto deep808 = shaped ([] (int b) { return bump (b, 3, 1.5, -11.0); }, 6.0);
+    auto tracks = [&] (int) { return std::vector<TrackSample> { sample ("Kick", squashedKick), sample ("808", deep808), sample ("Choir- Verse", choir),
+                                                                 sample ("Lead Vox", vocalFrame()) }; };
+    const auto r = listen (tracks).evaluate ({});
+    auto chans = channelsOf (tracks (0));
+    for (auto& c : chans) { c.hasProc = true; c.proc = mixology::proc::defaults(); c.channels = 2; }
+    auto flag = [] (const mixology::mix::Change* c, int id) {
+        for (const auto& [k, v] : c->proc) if (k == id) return v;
+        return -1.0f;
+    };
+
+    SECTION ("a track that cancels itself in mono: its right side flipped")
+    {
+        REQUIRE (find (r, "phase") != nullptr);
+        const auto p = makeFixPlan ("phase", r, chans);
+        REQUIRE (p.changes.size() == 1);
+        CHECK (p.changes[0].name == "Choir- Verse");
+        CHECK (flag (&p.changes[0], mixology::proc::stFlip) == 1.0f);
+        CHECK (p.title == "Fix it: 'Choir- Verse' cancels itself in mono");
+        // Flipped already (that was the cause): FIX IT turns it back.
+        for (auto& c : chans) if (c.name == "Choir- Verse") c.proc[static_cast<std::size_t> (mixology::proc::stFlip)] = 1.0f;
+        CHECK (flag (&makeFixPlan ("phase", r, chans).changes.at (0), mixology::proc::stFlip) == 0.0f);
+    }
+    SECTION ("the kick's hits flattened: the Transient shaper brings the attack back")
+    {
+        const auto p = makeFixPlan ("kick-soft", r, chans);
+        const auto* c = change (p, "Kick", "trans");
+        REQUIRE (c != nullptr);
+        CHECK (flag (c, mixology::proc::transAttack) > 0.0f);
+        CHECK (p.changes.size() == 1);
+    }
+    SECTION ("an 808 that's only deep sub: Harmonics on it")
+    {
+        const auto p = makeFixPlan ("bass-deep", r, chans);
+        const auto* c = change (p, "808", "harm");
+        REQUIRE (c != nullptr);
+        CHECK (flag (c, mixology::proc::harmOn) == 1.0f);
+    }
+    SECTION ("punch and deep sub: an EQ move on the 808")
+    {
+        const auto light = makeFixPlan ("punch-light", r, chans);
+        const auto* up = change (light, "808", "eq");
+        REQUIRE (up != nullptr);
+        CHECK (up->to > 0.0);
+        CHECK (up->hz == Catch::Approx (100.0));
+        const auto heavy = makeFixPlan ("sub-heavy", r, chans);
+        const auto* down = change (heavy, "808", "eq");
+        REQUIRE (down != nullptr);
+        CHECK (down->to < 0.0);
+        CHECK (down->hz == Catch::Approx (50.0));
+    }
+    SECTION ("the 808 against the kick: its fader to where released songs have it")
+    {
+        // (The test 808 reads about level with the kick here; released rap songs sit it 5.5 dB under.)
+        const auto p = makeFixPlan ("bass-loud", r, chans);
+        const auto* c = change (p, "808", "level");
+        REQUIRE (c != nullptr);
+        CHECK (c->to < c->from);
+        CHECK (p.changes.size() == 1);   // only the 808 moves
+    }
+    SECTION ("without Mixology Link's processing there is nothing to set: it says so")
+    {
+        auto bare = channelsOf (tracks (0));
+        const auto p = makeFixPlan ("bass-deep", r, bare);
+        CHECK (p.changes.empty());
+        CHECK_FALSE (p.summary.empty());
+    }
+    CHECK (hasFix ("punch-light"));
+    CHECK (hasFix ("phase"));
+    CHECK_FALSE (hasFix ("unheard"));   // setup points: done in the DAW
+    CHECK (makeFixPlan ("unheard", r, chans).changes.empty());
+}
+
 TEST_CASE ("Plans: pairs and doubles are found from the names", "[plan]")
 {
     using mixology::mix::pairName;
