@@ -1678,3 +1678,10 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       a quiet kick ... raises the kick" (FIX IT: kick +4, 808 untouched). 280 pass.
     - Told the user: undo that Auto Mix in the History; their kick lives inside the drum track, so kick checks can't
       reach it (a separate kick track with Link + role kick would let them).
+    - Beta 52 (run 52545000887, Mixology 0.49.0 at 914dfaf, Masterology 0.47.0): Windows installer artifact 18155267100
+      green; CI green on 914dfaf. macOS: Voxology cancelled by GitHub again, the rest queued.
+  - Round 9 (same day): Masterology's red "HEADS UP: your mix peaks at +0.1 dBTP before Masterology" card ("Why
+    wouldnt Masterology fix that?"; their Stereo Out meter read -1.5, after Masterology). Masterology 0.48.0 (c776aa1):
+    calm GOOD TO KNOW, NEED "No. Your master is fine." (tip() is blue only for answers starting "No"; "Not for the
+    master" showed red), steps for exporting the unmastered mix only. Not in Beta 52: rides the next beta. Their Stereo
+    Out Pre section shows Low-Cut 150 Hz (on/off unknown): asked them to check it, it would gut the 808 and kick.
