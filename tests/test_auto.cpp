@@ -73,6 +73,9 @@ namespace
     std::vector<double> hats() { return plus (plateau (-60.0, 3000.0, 16000.0, 24.0, 12.0), 10000.0, -22.0, 1.4); }
     std::vector<double> perc() { return plus (plateau (-50.0, 1000.0, 12000.0, 18.0, 12.0), 5000.0, -24.0, 1.6); }
     std::vector<double> bass808 (double mud = -60.0) { return plus (plus (plateau (-90.0, 30.0, 300.0, 24.0, 24.0), 50.0, -10.0, 0.8), 300.0, mud, 0.6); }
+    // v0.51: an 808 as released songs have it: its note at 50 Hz plus harmonics at 100 and 150 Hz that small speakers
+    // play (bass808() alone is a pure sine, almost all deep sub: AUTO now gives it Harmonics).
+    std::vector<double> real808() { return plus (plus (bass808(), 100.0, -10.0, 0.35), 150.0, -16.0, 0.3); }
     std::vector<double> keys (double above = 6.0, double mudBump = -80.0) { return plus (plateau (-18.0, 100.0, 800.0, 18.0, above), 315.0, mudBump, 0.6); }
     std::vector<double> synth (double above = 6.0) { return plateau (-20.0, 200.0, 1500.0, 12.0, above); }
     std::vector<double> guitar (double above = 9.0) { return plateau (-18.0, 150.0, 2500.0, 18.0, above); }
@@ -211,7 +214,8 @@ namespace
             case Page::dynamics: return starts ("comp_") || starts ("multi_") || starts ("trans_") || starts ("gate_");
             case Page::space: return starts ("sp_") || starts ("duck_") || starts ("rev_") || starts ("dly_") || starts ("cho_") || starts ("pha_")
                                      || starts ("hall_") || starts ("room_") || starts ("spx_");
-            case Page::tone: return id == proc::tbOn || id == proc::tbWarmth || id == proc::tbPresence || id == proc::tbAir || id == proc::tbGlue || id == proc::tbPunch;
+            case Page::tone: return id == proc::tbOn || id == proc::tbWarmth || id == proc::tbPresence || id == proc::tbAir || id == proc::tbGlue || id == proc::tbPunch
+                                    || starts ("harm_");   // v0.51: Harmonics on an 808 / bass that is almost all deep sub
             case Page::stereo: return starts ("st_");
         }
         return false;
@@ -380,6 +384,8 @@ namespace
         v.push_back (want ("dull vocal (Tone alone)", Page::tone, track ("Lead Vox", Role::vox, vocal (9.0, 0.0)), "tone", tone (proc::tbPresence, true), 1));
         v.push_back (want ("dull snare (Tone alone)", Page::tone, track ("Snare", Role::snare, snare (-14.0)), "tone", tone (proc::tbPresence, true), 1));
         v.push_back (want ("dull other", Page::tone, track ("Audio 07", Role::other, keys (14.0)), "tone", tone (proc::tbAir, true)));
+        v.push_back (want ("808 all deep sub (Harmonics)", Page::tone, track ("808", Role::bass, bass808()), "harm",
+                           [] (const Change& c) { return value (c, proc::harmOn) == 1.0f && value (c, proc::harmDrive) == 35.0f && value (c, proc::harmMix) == 40.0f; }));
         // ---- Stereo (never pans)
         v.push_back (want ("stereo kick lows", Page::stereo, with (track ("Kick", Role::kick, kick()), [] (TrackReport& t) { t.lowWidth = 0.35; }), "width", lows));
         v.push_back (want ("stereo 808 lows", Page::stereo, with (track ("808", Role::bass, bass808()), [] (TrackReport& t) { t.lowWidth = 0.35; }), "width", lows));
@@ -412,7 +418,7 @@ namespace
         fit (track ("Snare", Role::snare, snare()), 1, true);
         fit (track ("Hats", Role::hats, hats()), 2, false);
         fit (track ("Perc", Role::perc, perc()), 2, true);
-        fit (track ("808", Role::bass, bass808()), 1, false);
+        fit (track ("808", Role::bass, real808()), 1, false);
         fit (track ("Keys", Role::keys, keys()), 2, true);
         fit (track ("Synth", Role::synth, synth()), 2, true);
         fit (track ("Guitar", Role::guitar, guitar()), 2, true);
@@ -659,7 +665,7 @@ TEST_CASE ("AUTO: Voxology's EQ, compressor, reverb and delay on a vocal are lef
     CHECK (contains (ad.line, "Voxology's delay"));
 }
 
-TEST_CASE ("AUTO: Tone touches only Tone Balance, Dynamics never the Limiter, Stereo never pans", "[auto]")
+TEST_CASE ("AUTO: Tone touches only Tone Balance (and an 808's Harmonics), Dynamics never the Limiter, Stereo never pans", "[auto]")
 {
     // Every change from every page on every case above, plus Polish and Auto Mix on all of them at once.
     std::vector<TrackReport> all;
@@ -670,7 +676,12 @@ TEST_CASE ("AUTO: Tone touches only Tone Balance, Dynamics never the Limiter, St
         for (const auto& c : p.changes)
             for (const auto& [id, value] : c.proc)
             {
-                if (k.page == Page::tone) CHECK ((id == proc::tbOn || id == proc::tbWarmth || id == proc::tbPresence || id == proc::tbAir || id == proc::tbGlue || id == proc::tbPunch));
+                if (k.page == Page::tone)
+                {
+                    const bool harm = std::string (proc::specs()[static_cast<std::size_t> (id)].id).rfind ("harm_", 0) == 0;
+                    CHECK ((id == proc::tbOn || id == proc::tbWarmth || id == proc::tbPresence || id == proc::tbAir || id == proc::tbGlue || id == proc::tbPunch
+                            || (harm && k.t.role == Role::bass)));   // v0.51: Harmonics only on an 808 / bass; never Analog, Clip or Loudness
+                }
                 CHECK_FALSE (proc::specs()[static_cast<std::size_t> (id)].id == std::string ("lim_on"));
                 CHECK (std::string (proc::specs()[static_cast<std::size_t> (id)].id).rfind ("lim_", 0) != 0);
             }

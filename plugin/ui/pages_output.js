@@ -67,7 +67,7 @@ export function buildTone(root, app) {
   const top = el("div", "panel", root, box(266, 0, 870, 556));
   const power = proc.powerButton(top, 22, 16, () => mod);
   const legend = el("div", "", top, { position: "absolute", left: "140px", top: "22px", display: "flex", gap: "22px", fontSize: "17px", whiteSpace: "nowrap" });
-  // AUTO (Tone Balance only) left of the target. With the Full Mix picked the legend needs the row, and AUTO (one track
+  // AUTO (Tone Balance; Harmonics on an 808 / bass that is almost all deep sub) left of the target. With the Full Mix picked the legend needs the row, and AUTO (one track
   // at a time) isn't there.
   const auto = autoButton(app, "tone", top, 515, 16, { hideOnMix: true });
   proc.targetSelect(top, 620, 14, 230);

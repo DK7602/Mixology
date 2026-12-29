@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <regex>
 #include <set>
 
@@ -2344,7 +2345,7 @@ namespace mixology::mix
             }
             if (role == Role::bass && plainLevel (t.bands, 8, 13) - plainLevel (t.bands, 2, 5) < -24.0)
                 R.note (quoted (t.name) + " is almost all sub (under 60 Hz): on phones and small speakers it can disappear. Harmonics (Tone page) makes it "
-                                          "heard there; AUTO leaves that to your taste.");
+                                          "heard there: the Tone page's AUTO switches them on.");
             (void) s;
         }
 
@@ -2746,7 +2747,37 @@ namespace mixology::mix
             R.push (std::move (c));
         }
 
-        // ---- Tone page: Tone Balance only (Warmth, Presence, Air); never Harmonics, Analog, Clip or Loudness ----
+        // ---- v0.51: Harmonics for an 808 / bass that is almost all deep sub ----
+        // The Tone page's AUTO, Polish, Auto Mix and the Mix Assistant's FIX IT all set the same: its notes carried up to
+        // 80 - 250 Hz, where phones, laptops, earbuds and car speakers play them. Judged like the Mix Assistant's "mostly
+        // deep sub": in 9 in 10 released songs with stems the bass's 80 - 250 Hz is no more than 10 dB under its 40 - 63 Hz
+        // in rap (5 dB in pop and electronic); other genres get the same careful 10 dB.
+
+        double bassAudibleNorm (const std::string& genre) { return genre == "pop" || genre == "electronic" ? -5.0 : -10.0; }
+
+        // Its 80 - 250 Hz against its 40 - 63 Hz (dB), from what it plays after the fader.
+        std::optional<double> bassAudibleDb (const TrackReport& t)
+        {
+            if (t.bands.size() < static_cast<std::size_t> (kBands) || rangeE (t.bands, 3, 5) <= 1.0e-14) return std::nullopt;
+            return toDb (rangeE (t.bands, 6, 11)) - toDb (rangeE (t.bands, 3, 5));
+        }
+
+        Change bassHarmonics (const std::string& name, Role role, std::uint32_t hash, double audible)
+        {
+            Change c;
+            c.hash = hash; c.name = name; c.role = role; c.kind = "harm"; c.page = pageKey (Page::tone);
+            c.proc = { { proc::harmOn, 1.0f }, { proc::harmDrive, 35.0f }, { proc::harmEvenOdd, 70.0f }, { proc::harmTone, 0.0f }, { proc::harmMix, 40.0f } };
+            c.fromText = "Harmonics off";
+            c.toText = "Harmonics: Drive 35 %, Mix 40 %";
+            c.why = "it's almost all deep sub (its 80 - 250 Hz is " + fmt1 (-audible) + " dB under its 40 - 63 Hz): on phones, laptops and earbuds it nearly "
+                    "disappears. Harmonics carry its notes up where they play";
+            c.did = "switched Harmonics on (Drive 35 %, Mix 40 %)";
+            c.heardPhrase = "was almost all deep sub";
+            return c;
+        }
+
+        // ---- Tone page: Tone Balance (Warmth, Presence, Air); Harmonics on an 808 / bass that is almost all deep sub
+        // (v0.51); never Analog, Clip or Loudness (taste, not something a measurement can ask for) ----
 
         void toneRules (Rules& R, const TrackReport& t, const ChannelNow& ch)
         {
@@ -2760,10 +2791,14 @@ namespace mixology::mix
             if (role == Role::kick) { R.note (quoted (t.name) + ": a kick's tone is its EQ (weight and click) and its Transient: Tone Balance has nothing to add."); return; }
             if (role == Role::bass)
             {
-                if (plainLevel (t.bands, 8, 13) - plainLevel (t.bands, 2, 5) < -24.0)
-                    R.note (quoted (t.name) + " is almost all sub (under 60 Hz): on phones it can disappear. Harmonics (on this page) makes it heard there; "
-                                              "AUTO leaves that to your taste.");
-                else R.note (quoted (t.name) + ": a bass's tone is its notes: Tone Balance has nothing to add.");
+                if (const auto audible = bassAudibleDb (t); audible && *audible < bassAudibleNorm (R.genre))
+                {
+                    if (pv (R.procOf (ch), proc::harmOn) > 0.5f)
+                        R.note (quoted (t.name) + " is still mostly deep sub with its Harmonics on (yours): turn their Mix up if it disappears on phones.");
+                    else R.push (bassHarmonics (t.name, role, ch.hash, *audible));
+                    return;
+                }
+                R.note (quoted (t.name) + ": a bass's tone is its notes: Tone Balance has nothing to add.");
                 return;
             }
             for (const auto& f : tonalFixes (R, t))
@@ -3397,14 +3432,10 @@ namespace mixology::mix
         {
             for (const auto& [tr, ch] : withLink ({ Role::bass }))
             {
-                if (pv (ch->proc, proc::harmOn) > 0.5f) { plan.notes.push_back (quoted (tr->name) + ": its Harmonics are on already: turn their Drive up yourself."); continue; }
-                Change c;
-                c.hash = ch->hash; c.name = tr->name; c.role = tr->role; c.kind = "harm"; c.page = pageKey (Page::tone);
-                c.proc = { { proc::harmOn, 1.0f }, { proc::harmDrive, 35.0f }, { proc::harmEvenOdd, 70.0f }, { proc::harmTone, 0.0f }, { proc::harmMix, 40.0f } };
-                c.fromText = "Off";
-                c.toText = "Harmonics: Drive 35 %, Mix 40 %";
-                c.why = "it's mostly deep sub: harmonics carry its notes on phones and small speakers";
-                plan.changes.push_back (std::move (c));
+                if (pv (ch->proc, proc::harmOn) > 0.5f) { plan.notes.push_back (quoted (tr->name) + ": its Harmonics are on already: turn their Mix up yourself."); continue; }
+                const auto audible = bassAudibleDb (*tr);
+                if (audible && *audible >= bassAudibleNorm (r.style.key.substr (0, r.style.key.find ('.')))) continue;   // this one carries its notes
+                plan.changes.push_back (bassHarmonics (tr->name, tr->role, ch->hash, audible.value_or (-12.0)));
             }
         }
         else if (id == "punch-light" || id == "punch-heavy" || id == "sub-heavy" || id == "kick-bass")

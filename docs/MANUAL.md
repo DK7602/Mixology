@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.50.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.51.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -765,7 +765,10 @@ What each page's AUTO does:
   Mixology Link when there is one (100 % wet, ducking under the vocal, its level by your style; the line names the FX
   channel), so AUTO on the vocal can change that FX channel's Space too. Without one, a little plate on the vocal.
   AUTO on the FX channel itself does the same.
-- **Tone**: **Tone Balance** only (Warmth, Presence, Air): a broad tilt of at most about 3 dB.
+- **Tone**: **Tone Balance** (Warmth, Presence, Air): a broad tilt of at most about 3 dB. And since 0.51 **Harmonic** on an
+  808 / bass that is almost all deep sub (its 80 - 250 Hz more than 10 dB under its 40 - 63 Hz; 5 dB in Pop and
+  Electronic, as in 9 in 10 released songs): Drive 35 %, Even / Odd 70 / 30, Mix 40 %, so phones, laptops, earbuds and car
+  speakers play its notes. Auto Mix and Polish do the same. An 808 whose Harmonic is on already keeps yours.
 - **Stereo**: the track's Width module: the lows of a stereo kick, bass or beat in the middle, a narrow stereo track a
   little wider, a very wide one that falls apart in mono a little narrower.
 
@@ -777,7 +780,7 @@ Every kind of track (the moves happen only when Mixology heard the problem; a tr
 | Snare | Low cut 70 Hz; box dip (400 - 800 Hz); a harsh peak; crack (3.5 kHz) when dull | Transient; gate | Plate or room by style (hip hop 6 %, rock a room 14 %) | Crack (Presence) when dull | Narrower if very wide |
 | Hats | Low cut 250 Hz; a harsh peak | Nothing | Dry | Air when dull | Narrower if very wide |
 | Percussion | Low cut 120 Hz; mud; a harsh peak; top; boom | Gate | A small room (dry in hip hop, R&B, pop, electronic, trap) | Top, boom | Narrower if very wide |
-| Bass / 808 | Low cut 25 Hz for rumble under its notes; mud | Compressor (4:1) or Multiband when the lows jump | Dry | Nothing (its tone is its notes) | Lows in the middle |
+| Bass / 808 | Low cut 25 Hz for rumble under its notes; mud | Compressor (4:1) or Multiband when the lows jump | Dry | Harmonic when it's almost all deep sub; otherwise nothing (its tone is its notes) | Lows in the middle |
 | Keys, Guitar, Synth | Low cut (keys / synth 50 Hz, guitar 80 Hz); mud; a harsh peak; top; boom | Compressor (2.5:1); expander on guitar where noise | Room, plate or hall by style (synths dry in hip hop) | Top, boom | Wider if narrow, narrower if very wide |
 | Lead vocal | Low cut 90 Hz; harsh dip; presence and air when dull | Compressor (3:1); expander where noise | Its reverb (FX channel, or a little plate) | Presence, Air when dull | Never widened |
 | Ad-libs | Low cut 100 Hz; mud; a harsh peak | Compressor (3:1); expander | Ping-pong delay 1/8 (urban, pop, electronic) | Nothing | Wider if narrow |
@@ -786,8 +789,8 @@ Every kind of track (the moves happen only when Mixology heard the problem; a tr
 | Other | Low cut 60 Hz; mud; a harsh peak; top; boom | Nothing | Nothing (set its role) | Top, boom | Wider if narrow, narrower if very wide |
 
 **What AUTO never does**: work on the Full Mix or the Master page (that's Masterology's job); move faders or pans
-(Balance and Stereo Architect do the whole mix's); switch on the Limiter on a track; touch Harmonic, Analog Touch,
-Clip Control, Loudness or Final Touch (taste, yours); fight Voxology (a vocal where Voxology does the EQ, compression,
+(Balance and Stereo Architect do the whole mix's); switch on the Limiter on a track; touch Analog Touch,
+Clip Control, Loudness or Final Touch (taste, yours), or Harmonic on anything but an 808 / bass that is almost all deep sub; fight Voxology (a vocal where Voxology does the EQ, compression,
 reverb or delay keeps those, and the line says so); add a second compressor, gate, transient shaper or Space to one
 you set up yourself (yours stays as it is); widen a lead vocal or a mono track; touch a protected track (padlock).
 

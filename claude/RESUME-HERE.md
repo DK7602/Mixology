@@ -1719,3 +1719,12 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     - Tests: [fixit] "the drums on one track, quiet in the mix ..." (drums-low said, bass-deep without a kick, FIX IT a
       Trim row not a fader, nothing more once the Trim moved, Balance's Trim row); bass-deep step wording.
     - Beta 53 (run 52606433131, Mixology 0.50.0 at e0066c7 + Masterology 0.48.0): Windows installer artifact 18179929465 green; CI green on e0066c7. macOS: Voxology cancelled by GitHub again. The user switched Harmonics on for the 808 (it was off).
+  - Round 12 (2026-12-29): "Does mixology make autofix suggestions for eq, stereo, harmonics, effects? I think it should
+    for all of them, do you?" -> told them EQ / stereo / effects / dynamics are covered (page AUTO, Auto Mix / Polish,
+    smart tools, FIX IT), Harmonics only via the 808 card, Clip Control / Analog Touch never (taste: no measurement asks
+    for them) -> "yes add harmonics to auto". Mixology 0.51.0: toneRules' bass branch (the Tone page's AUTO, Polish,
+    Auto Mix share it) switches Harmonic on (bassHarmonics: Drive 35, Even/Odd 70, Tone 0, Mix 40) when bassAudibleDb
+    (t.bands 80 - 250 vs 40 - 63 Hz) < bassAudibleNorm (-10; pop / electronic -5); Harmonic on already -> a note. The
+    bass-deep FIX IT uses the same change and skips basses above the norm. test_auto: bass808() (a pure 50 Hz sine) now
+    gets Harmonics; the "fits" 808 is real808() (+ harmonics at 100 / 150 Hz); onPage / the Tone rule test allow harm_
+    on a bass only. Manual "AUTO on a page" updated.
