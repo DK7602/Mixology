@@ -1775,3 +1775,11 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     Advice given: Mixology to the first insert slot on the Stereo Out (above Key Compass / Koolaid Man; Masterology
     stays last), Mixology Link on 'Marty Jones' and 'Yeah, Come On' with role Ad-libs, 'Beat' marked as the music
     group (Balance's "Yes: 'Beat'" or Tracks page -> Music group), then from V14: Analyze Mix, one Auto Mix.
+    - Koolaid Man checked in its code (processMain / processLive / DropRenderer): outside its transition zones the audio
+      passes untouched (no latency reported, live pads idle = pass-through); inside a zone with SYNC / PREVIEW on it
+      REPLACES the song with its render (default "Replace Track Audio In The Zone"; or "Layer On Top"), made from the
+      audio it captured earlier and true-peak limited (truePeakGain) where its effects would clip; its own play button
+      adds the render on top; LAUNCH plays a transition live. Told the user, and why Mixology didn't ask about Beat:
+      group hints only when the Link-less channels add no sound of their own; this time the Stereo Out held more than
+      the Links (Koolaid's zones, the two Link-less vocals), so Beat / Marty Jones / Yeah, Come On read as extra music
+      (and moved with the band). Set Beat by hand: Tracks page, its role icon -> "Music group".
