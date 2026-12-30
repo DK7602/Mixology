@@ -1764,3 +1764,4 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     or analyzeStartMs after appliedMs) with mix::levelChangeLanded (within 3 dB, or >= half the way); not landed ->
     vocalUnsure (saved: prefs vocalUnsure=1; Analysis::setVocalUnsure next to every setVocalOffset): "vocal-unsure" card
     (FIX IT resets), planBalance skips step 2 and moves no unheard channel. Root-cause fix waits for their answers.
+    - Beta 56 (run 52769267869, Mixology 0.53.0 at 115f81e + Masterology 0.48.0): Windows installer artifact 18248089452 green; CI green on 115f81e. Waiting on the user: what Koolaid Man does, what 'Marty Jones' / 'Yeah, Come On' are.
