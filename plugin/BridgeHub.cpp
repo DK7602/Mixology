@@ -1627,6 +1627,10 @@ std::vector<std::string> BridgeHub::unheardNow() const
     for (const auto& [hash, f] : bridge.knownFaders())
     {
         const auto ts = trackSettings.find (hash);
+        // v0.54.2: a channel where Voxology listens in BEAT mode (its key feed, e.g. the user's "Beat") is never counted
+        // or moved as music without a Link: it is there to tell Voxology the key. (Marked as the music group it still
+        // carries the music's moves, as you said.)
+        if (const auto sv = suiteVocals.find (hash); sv != suiteVocals.end() && (sv->second.info.flags & suite::VocalInfo::beat) != 0) continue;
         if (heard.count (hash) == 0 && f.db > mixology::FaderLaw::kMinusInf + 1.0
             && (ts == trackSettings.end() || (! ts->second.excluded && ! ts->second.musicBus)))
             unheard.push_back (f.title);

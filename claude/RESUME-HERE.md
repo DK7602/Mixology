@@ -1802,3 +1802,9 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     Stereo Out) instead of playing through it; then the music-group assumption (its fader on every instrument) is wrong
     by its fader (-6). That also fits Beat reading as "music of its own" before. Asked: Undo Auto Mix, don't apply, mute
     Beat and say whether the music disappears completely. Mixology 0.54.1: levelChangeLanded fails a > 1.5x overshoot.
+  - Round 18 (2026-12-30): "the beat track is only to inform voxology of the key. why would it be used for mixing?";
+    mute test: music still played, "no difference in music when i muted unmuted": Beat doesn't reach the Stereo Out
+    at all (the instruments don't play through it). So the music-group advice was wrong for them: told them Music group
+    off, "Leave out of Analyze Mix" on, Beat unmuted (Voxology hears it), then Analyze Mix + Auto Mix. Mixology 0.54.2:
+    unheardNow skips Voxology BEAT-mode channels (their key feed), so they are never counted / moved / offered as the
+    music group without a Link (voxRole still gives a Linked one Role::beat).
