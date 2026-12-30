@@ -1765,3 +1765,13 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     vocalUnsure (saved: prefs vocalUnsure=1; Analysis::setVocalUnsure next to every setVocalOffset): "vocal-unsure" card
     (FIX IT resets), planBalance skips step 2 and moves no unheard channel. Root-cause fix waits for their answers.
     - Beta 56 (run 52769267869, Mixology 0.53.0 at 115f81e + Masterology 0.48.0): Windows installer artifact 18248089452 green; CI green on 115f81e. Waiting on the user: what Koolaid Man does, what 'Marty Jones' / 'Yeah, Come On' are.
+  - Round 15 (2026-12-30), the user's answers: 'Marty Jones' and 'Yeah, Come On' are one-shot VOCAL tracks (with delay)
+    without a Link (Mixology took them for groups / music and moved 'Marty Jones' with the band); 'Beat' is the group
+    every instrument plays through (for Voxology's key detection; fader -6 at V14); Koolaid Man (github DK7602/
+    Koolaid-Man, the user's beat-drop / transition plug-in, read-only clone /home/user/dk7602/koolaid-man) sits before
+    Mixology on the Stereo Out: with SYNC TO SESSION / PREVIEW it replaces the song inside its transitions with its
+    render of an earlier capture ("everywhere else the DAW's own audio goes through untouched", processMain): in those
+    bars Mixology hears audio that doesn't follow the faders. Key Compass only detects the key (pass-through).
+    Advice given: Mixology to the first insert slot on the Stereo Out (above Key Compass / Koolaid Man; Masterology
+    stays last), Mixology Link on 'Marty Jones' and 'Yeah, Come On' with role Ad-libs, 'Beat' marked as the music
+    group (Balance's "Yes: 'Beat'" or Tracks page -> Music group), then from V14: Analyze Mix, one Auto Mix.
