@@ -1851,6 +1851,7 @@ juce::var BridgeHub::analysisState() const
         r->setProperty ("hasVocal", report.hasVocalRatio);
         r->setProperty ("vocalRatio", std::round (report.vocalRatio * 10.0) / 10.0);
         r->setProperty ("vocalTarget", std::round (report.vocalTarget * 10.0) / 10.0);
+        r->setProperty ("styleVocalTarget", std::round (report.styleVocalTarget * 10.0) / 10.0);   // released songs of the style
         r->setProperty ("vocalFromYou", report.style.vocalFromYou);
 
         const auto& ref = report.reference;
@@ -2460,9 +2461,16 @@ juce::var BridgeHub::command (const juce::String& name, const juce::var& arg)
         const auto taste = value.toString();
         if (taste == "style")
         {
+            // v0.51.1: every vocal track back to released songs' level too (a track's own setting stayed before, and
+            // kept that vocal loud).
             vocalOffset = 0.0;
             vocalFromYou = false;
-            info = "Mixology aims for " + report.style.name + "'s usual vocal level again.";
+            bool tracksToo = false;
+            for (auto& [h, ts] : trackSettings)
+                if (ts.vocalOffset) { ts.vocalOffset.reset(); tracksToo = true; }
+            if (tracksToo) cacheTrackSettings();
+            info = "Mixology aims for " + report.style.name + "'s usual vocal level again (as released songs have it)"
+                   + (tracksToo ? std::string (", on every vocal track.") : std::string ("."));
         }
         else if (! report.valid || ! report.hasVocalRatio)
             r = { false, "Analyze Mix first (with the vocal singing): then Mixology knows where your vocal sits now." };

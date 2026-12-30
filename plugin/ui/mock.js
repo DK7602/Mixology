@@ -74,7 +74,7 @@
         { name: "Air (8 - 16 kHz)", diff: -3.1, text: `Your mix has 3.1 dB less air than '${refTrack.name}'.` },
       ] };
     return {
-      reference, mixWidth: 0.28, hasVocal: true, vocalRatio: -8.2, vocalFromYou: B.vocal != null, vocalTarget: B.vocal != null ? -8.2 + B.vocal : -1,
+      reference, mixWidth: 0.28, hasVocal: true, vocalRatio: -8.2, vocalFromYou: B.vocal != null, vocalTarget: B.vocal != null ? -8.2 + B.vocal : -1, styleVocalTarget: -2,
       seconds: B.an.seconds, style: (window.__mixStyle || "Hip Hop - Modern Clean"), mixLoudness: -12.8, mixPeak: -4.1, mixCorrelation: 0.62,
       unheard: chans.filter((c) => !c.link).map((c) => c.name).slice(0, 4), mixBands, targetBands: [], tracks,
       suggestions: [

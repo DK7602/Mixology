@@ -1729,3 +1729,13 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     gets Harmonics; the "fits" 808 is real808() (+ harmonics at 100 / 150 Hz); onPage / the Tone rule test allow harm_
     on a bass only. Manual "AUTO on a page" updated.
     - Beta 54 (run 52619240019, Mixology 0.51.0 at 9c861f0 + Masterology 0.48.0): Windows installer artifact 18185448572 green; CI green on 9c861f0.
+  - Round 13 (2026-12-30): the user sent the newest bounce (0c219ec4-Don_2026_REMASTER.mp3, 320 kbps): "In my car the
+    bass was loud, vocals loud, couldn't hear music. I followed mixologies suggestions and I like v14 better". Measured
+    (V14 / first REMASTER / newest): -10.4 / -10.7 / -11.3 LUFS, PLR 8.9 / 9.1 / 10.3; stems vs the mix vocals -5.0 /
+    -5.4 / -4.45 (released hip hop about -6), drums -11.7 / -13.2 / -11.0, bass -2.9 / -2.5 / -3.1, other (keys,
+    synths, strings, pads) -9.8 / -10.0 / -11.2; vs West Coast: low mids +3.0 / +1.8 / +2.9, presence -1.2 / +1.0 /
+    -1.0, punch -1.3 / -2.3 / -2.0, deep sub +0.5 / +0.9 / -0.2. Their ears are right: vocal up, music bed down 1.4 dB,
+    mud back. Cause: Balance aims for their saved setting (+0.2 vs the band: 2.2 dB over released West Coast songs),
+    which the 0.47 carry-over kept from the old (too loud) targets. Told them: start again from V14, press "Use the
+    style's level" in Balance. Mixology 0.51.1: the vocal line shows the setting against released songs' level
+    (styleVocalTarget to the UI), and "Use the style's level" also clears per-track vocal settings.

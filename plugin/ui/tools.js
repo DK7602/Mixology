@@ -154,7 +154,12 @@ export async function openToolSheet(app, tool) {
     }
     const st = el("span", "", taste, { color: "var(--text-dim)", fontSize: "16px" });
     const own = report.tracks.filter((t) => t.vocalOwn).map((t) => `'${t.name}'`);
-    st.textContent = (report.vocalFromYou ? `Aiming for your setting (${fmt.db(report.vocalTarget)} against the band).`
+    // v0.51.1: your setting next to released songs' level, so a setting far from it shows (the user's +0.2 was 2.2 dB over).
+    const pro = typeof report.styleVocalTarget === "number" ? report.styleVocalTarget : null;
+    const gap = pro !== null ? report.vocalTarget - pro : 0;
+    const vsPro = pro === null || Math.abs(gap) < 0.5 ? ""
+      : `: ${fmt.num(Math.abs(gap), 1)} dB ${gap > 0 ? "louder" : "quieter"} than released ${report.style} songs (${fmt.db(pro)})`;
+    st.textContent = (report.vocalFromYou ? `Aiming for your setting (${fmt.db(report.vocalTarget)} against the band${vsPro}).`
       : `Aiming for ${report.style}'s usual level (${fmt.db(report.vocalTarget)}). Your ears decide: tell Mixology.`)
       + (own.length ? ` ${own.join(", ")} ${own.length === 1 ? "has its" : "have their"} own setting (Mix Assistant, the vocal card).` : "");
     if (report.vocalFromYou) {
