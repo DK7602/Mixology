@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.52.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.53.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -370,6 +370,14 @@ What it looks at:
   to where released songs have it. When the whole mix's low end is already where released songs have it (or
   lighter), the 808 isn't the problem: the point says **The kick is quiet next to the 808 / bass**, and FIX IT brings
   the kick up (up to 4 dB) instead of taking the 808 down.
+- **Mixology can't measure your vocal against the music here** (since 0.53): after Balance or Auto Mix moved the vocal
+  against the music by 3 dB or more, the next fresh listen (Auto Analyze or Analyze Mix) checks that the vocal moved
+  about that much. When it hardly moved, something between your tracks and Mixology on the Stereo Out changes the
+  level (most often a plug-in before Mixology there, which makes the mix sound louder than your tracks add up to),
+  and another move would only push further: before 0.53 four Auto Mixes in a row could turn a song into all vocal and
+  a little music. So Balance and Auto Mix stop moving the vocal against the music in that project (and leave channels
+  without a Link alone), and this card says why. Set the vocal by ear with your faders, or put Mixology in the first
+  insert slot on the Stereo Out and press **FIX IT** to let it measure again.
 - **Low rumble** in tracks that don't need low end (vocals, keys...): a low cut makes room.
 - **Stereo**: low end that isn't centred; tracks or a mix that could fall apart in mono.
 - **Left / right balance**: a mix that is louder on one side, and the tracks pulling it there (for example

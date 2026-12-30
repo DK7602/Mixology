@@ -180,6 +180,11 @@ namespace mixology::mix
         std::optional<Change> headroomChange;   // the Full Mix change it makes (Final Touch on, its Output)
 
         std::vector<std::string> groupHints;   // channels that look like a group the tracks play through (ask: music group?)
+        /** v0.53: where this plan moves the vocal against the rest of the mix (dB, as Analyze Mix measures it): from
+            vocalBefore (now, with the moves since it listened) to vocalExpected. Set when it moves it 3 dB or more, so
+            the next fresh measurement can check the change landed (levelChangeLanded). */
+        bool vocalCheck = false;
+        double vocalBefore = 0.0, vocalExpected = 0.0;
         /** Mix Assistant points (by id, e.g. "mud") this plan can't do more for: its fixes are in at their limit and the
             problem is still there. What's left, by hand. */
         std::map<std::string, std::string> atLimit;
@@ -200,6 +205,14 @@ namespace mixology::mix
     Plan makeFixPlan (const std::string& pointId, const Report&, const std::vector<ChannelNow>&, const MixNow& mix = {});
     /** The points makeFixPlan knows how to fix. */
     bool hasFix (const std::string& pointId);
+
+    /** v0.53: did a plan's move of the vocal against the rest of the mix land? `before` / `expected` from the plan,
+        `measured` from the first fresh measurement after it was applied. It landed when the measurement is within
+        3 dB of where the plan expected it, or moved at least half the way there. A change that doesn't land means
+        something between the tracks and Mixology on the Stereo Out changes the level (a plug-in before Mixology there,
+        groups, effect returns): moving the vocal again would only push further (the user's mix went from vocal -5 to
+        all vocal in four Auto Mixes). */
+    bool levelChangeLanded (double before, double expected, double measured);
 
     /** AUTO on a processing page: the same rules Polish and Auto Mix use, for that page's controls on one track (its
         name hash; 0 = the Full Mix: refused, the line says to pick a track). Only that track's processing changes, and

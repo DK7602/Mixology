@@ -1108,7 +1108,20 @@ namespace mixology::mix
                 const std::string aim = style.vocalFromYou ? "You like it about " + where + " it (your setting)."
                                                            : "For " + style.name + " it usually sits about " + where + " it.";
                 const std::string yourEars = "If it already sounds right to you, press 'Sounds right' below: Mixology remembers how you like your vocal.";
-                if (anyOwn)
+                r.vocalUnsure = style.vocalUnsure;
+                if (style.vocalUnsure)
+                    // v0.53: its last level change didn't land: no verdict on the vocal level (it would be the same
+                    // wrong one again), and why.
+                    out.push_back ({ "vocal-unsure", "info", "vox", "Mixology can't measure your vocal against the music here",
+                                     "After Mixology last moved the vocal against the music, it heard the vocal almost where it was before, not where it "
+                                     "moved it. Something between your tracks and Mixology on the {daw:master} channel changes the level: most often a "
+                                     "plug-in before Mixology on that channel (Mixology then hears the mix louder than your tracks add up to), or groups "
+                                     "and effect returns it can't hear. So Balance and Auto Mix no longer move the vocal against the music in this "
+                                     "project: they would only push further.",
+                                     "Only if the vocal and the music aren't where you like them: set them with your faders, by ear.",
+                                     { "Put Mixology in the first insert slot on the {daw:master} channel, above your other plug-ins there.",
+                                       "Then press FIX IT: Mixology measures the vocal again, and checks its next change the same way." }, names });
+                else if (anyOwn)
                 {
                     // A vocal track has a setting of its own: each one against its own aim.
                     std::vector<const TrackReport*> lines, low, high;

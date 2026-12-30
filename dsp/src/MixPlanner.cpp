@@ -592,7 +592,15 @@ namespace mixology::mix
             //    the one you set, in one go (so opening the plan again after Apply finds nothing more to do).
             Group* vocal = groups.count (static_cast<int> (Role::vox)) ? &groups[static_cast<int> (Role::vox)] : nullptr;
             Group* adlibs = groups.count (static_cast<int> (Role::adlibs)) ? &groups[static_cast<int> (Role::adlibs)] : nullptr;
-            if (vocal != nullptr && r.hasVocalRatio)
+            // v0.53: Mixology's last move of the vocal against the music didn't land where it measured afterwards: it
+            // leaves that to your faders (and leaves channels without a Link, groups among them, where they are).
+            if (r.vocalUnsure)
+            {
+                plan.notes.insert (plan.notes.begin(), "The vocal against the music is yours in this project: Mixology's last change to it didn't land where it "
+                                                       "measured afterwards (see the Mix Assistant), so it doesn't move it again. Set it with your faders, by ear.");
+                if (auto u = groups.find (100); u != groups.end()) u->second.move = 0.0;
+            }
+            if (vocal != nullptr && r.hasVocalRatio && ! r.vocalUnsure)
             {
                 double restOld = 0.0, restNew = 0.0;
                 bool restMovable = busActive;
@@ -734,6 +742,33 @@ namespace mixology::mix
                 double before = 0.0, after = 0.0;
                 for (auto& [k, g] : groups) { before += g.e; after += g.eAfter (eff (g)); }
                 planRoom (r, mixPeak, toDb (after) - toDb (before), mix, plan);
+            }
+
+            if (r.vocalUnsure)
+                if (auto u = groups.find (100); u != groups.end()) u->second.move = 0.0;
+
+            // v0.53: where this plan puts the vocal against the rest of the mix, so the next fresh measurement can
+            // check it landed (only for a move worth judging: 3 dB or more).
+            if (vocal != nullptr && r.hasVocalRatio && ! r.vocalUnsure)
+            {
+                double vNow = 0.0, vAfter = 0.0, rNow = 0.0, rAfter = 0.0;
+                for (const auto& m : vocal->members)
+                {
+                    vNow += m.e;
+                    vAfter += m.e * toE (eff (*vocal) + m.extra);
+                }
+                for (auto& [k, g] : groups)
+                    if (isRest (g)) { rNow += g.e; rAfter += g.eAfter (eff (g)); }
+                if (vNow > 0.0 && rNow > 0.0 && vAfter > 0.0 && rAfter > 0.0)
+                {
+                    const double change = (toDb (vAfter) - toDb (vNow)) - (toDb (rAfter) - toDb (rNow));
+                    if (std::abs (change) >= 3.0)
+                    {
+                        plan.vocalCheck = true;
+                        plan.vocalBefore = vocalRatio;
+                        plan.vocalExpected = vocalRatio + change;
+                    }
+                }
             }
 
             // Changes, track by track (a kind's tracks all move the same).
@@ -3212,10 +3247,18 @@ namespace mixology::mix
     }
 
     // ---- v0.47 the Mix Assistant's FIX IT ------------------------------------------------------------------------
+    bool levelChangeLanded (double before, double expected, double measured)
+    {
+        const double wanted = expected - before;
+        if (std::abs (wanted) < 3.0) return true;   // too small to judge against the song's own swings
+        if (std::abs (measured - expected) <= 3.0) return true;
+        return (measured - before) / wanted >= 0.5;
+    }
+
     bool hasFix (const std::string& id)
     {
         static const std::set<std::string> ids { "phase", "punch-light", "punch-heavy", "sub-heavy", "bass-deep", "kick-soft", "kick-bass", "kick-low",
-                                                 "kick-quiet", "bass-loud", "bass-quiet", "drums-low", "dull", "bright", "bass-light", "bass-heavy", "harsh", "mud",
+                                                 "kick-quiet", "bass-loud", "bass-quiet", "drums-low", "vocal-unsure", "dull", "bright", "bass-light", "bass-heavy", "harsh", "mud",
                                                  "highpass", "low-wide" };
         return ids.count (id) != 0;
     }

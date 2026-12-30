@@ -77,6 +77,8 @@ namespace mixology::mix
         double bass = 4.0, scoop = 1.5, air = 2.0;   // tonal target (dB), same as the Tone page
         double vocalOffset = 0.0;    // your ears: added to the style's vocal level target (dB)
         bool vocalFromYou = false;   // ... and you set it ("sounds right / too loud / too quiet")
+        bool vocalUnsure = false;    // v0.53: a level change Mixology made didn't land where it measured afterwards:
+                                     // it doesn't judge (or move) the vocal against the rest of the mix in this project
     };
 
     struct TrackSettings
@@ -206,6 +208,7 @@ namespace mixology::mix
         std::vector<Suggestion> suggestions;
         // The kick while it hits (v0.47, for the points' FIX IT): its level against the whole mix and how far its peaks
         // stand over its body (dB, the middle value), when Mixology Link hears a kick on its own.
+        bool vocalUnsure = false;   // v0.53: see Style::vocalUnsure (Balance and Auto Mix leave the vocal against the band alone)
         bool kickMeasured = false;
         double kickVsMixDb = 0.0, kickCrestDb = 0.0;
         // v0.50: the drums on one track (a loop or a whole kit: no kick, snare or hats tracks of their own), while they
@@ -292,6 +295,7 @@ namespace mixology::mix
         void setMusicBus (bool present, double faderDb) { hasMusicBus = present; musicBusDb = present ? faderDb : 0.0; }
         /** How you like your vocal (kept with the project): evaluate() aims for the style's target plus this. */
         void setVocalOffset (double offsetDb, bool fromYou) { style.vocalOffset = offsetDb; style.vocalFromYou = fromYou; }
+        void setVocalUnsure (bool unsure) { style.vocalUnsure = unsure; }
         void clear();
         void add (Moment);
         double secondsHeard() const { return static_cast<double> (moments.size()) * kMomentSeconds; }

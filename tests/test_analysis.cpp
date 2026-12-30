@@ -1636,6 +1636,54 @@ TEST_CASE ("Analyze Mix: the drums on one track, quiet in the mix: said, and rai
     CHECK_FALSE (noted (b, "raise it with Mixology Link's Trim instead"));
 }
 
+TEST_CASE ("Plans: a vocal move that doesn't land stops the vocal moves (no more loop)", "[plan][vocal]")
+{
+    // v0.53, the user's song: four Auto Mixes in a row each raised the vocals ~3 dB and lowered the band ~3.5 dB, because
+    // every fresh measurement still read the vocal 6 dB under its aim (something on the Stereo Out before Mixology).
+    CHECK (levelChangeLanded (-8.0, -2.0, -2.5));          // where it was expected
+    CHECK (levelChangeLanded (-8.0, -2.0, -4.5));          // more than half the way
+    CHECK_FALSE (levelChangeLanded (-8.0, -2.0, -7.2));    // hardly moved: the measurement doesn't follow the faders
+    CHECK (levelChangeLanded (-3.0, -1.0, -3.0));          // a 2 dB move is too small to judge
+    CHECK_FALSE (levelChangeLanded (-2.0, -8.0, -2.5));    // the other way too
+
+    auto tracks = [] (int) { return std::vector<TrackSample> {
+        sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Keys", padFrame (-12.0)),
+        sample ("Lead Vox", vocalFrame (-26.0)) }; };
+    Analysis a = listen (tracks);
+    auto r = a.evaluate ({});
+    REQUIRE (r.hasVocalRatio);
+    REQUIRE (find (r, "vocal-low") != nullptr);
+    const auto p = makePlan (Tool::balance, r, channelsOf (tracks (0)));
+    REQUIRE (p.vocalCheck);
+    INFO ("before " << p.vocalBefore << ", expected " << p.vocalExpected << ", aim " << r.vocalTarget);
+    CHECK (p.vocalBefore == Catch::Approx (r.vocalRatio).margin (0.05));
+    CHECK (p.vocalExpected == Catch::Approx (r.vocalTarget).margin (1.6));   // the plan's own aim (within its tolerance)
+    CHECK (change (p, "Lead Vox", "level") != nullptr);
+
+    // Mixology found its last change didn't land: no verdict on the vocal level, no vocal moves.
+    a.setVocalUnsure (true);
+    r = a.evaluate ({});
+    CHECK (r.vocalUnsure);
+    CHECK (find (r, "vocal-low") == nullptr);
+    const auto* s = find (r, "vocal-unsure");
+    REQUIRE (s != nullptr);
+    CHECK (s->steps.back().find ("press FIX IT") != std::string::npos);
+    CHECK (hasFix ("vocal-unsure"));
+    // Only the same-loudness step may still move the vocal, by exactly what the kick and 808 move: never against them.
+    auto moveOf = [] (const Plan& pl, const char* name) { const auto* c = change (pl, name, "level"); return c != nullptr ? c->wanted - c->from : 0.0; };
+    for (auto tool : { Tool::balance, Tool::autoMix })
+    {
+        const auto q = makePlan (tool, r, channelsOf (tracks (0)));
+        std::string what;
+        for (const auto& c : q.changes) what += c.name + " " + c.kind + " " + std::to_string (c.wanted - c.from) + "\n";
+        INFO (what);
+        CHECK_FALSE (q.vocalCheck);
+        CHECK (moveOf (q, "Lead Vox") == Catch::Approx (moveOf (q, "Kick")).margin (0.05));
+        CHECK (moveOf (q, "Lead Vox") == Catch::Approx (moveOf (q, "808")).margin (0.05));
+        CHECK (noted (q, "The vocal against the music is yours in this project"));
+    }
+}
+
 TEST_CASE ("Plans: Stereo Architect doesn't trust pans the mix contradicts", "[plan]")
 {
     // Cubase says L100 for four guitars, but the Stereo Out is centred (stereo tracks, Combined Panner).

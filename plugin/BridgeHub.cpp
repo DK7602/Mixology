@@ -452,7 +452,9 @@ void BridgeHub::timerCallback()
                 if (cleared) cacheTrackSettings();
             }
             autoAnalyze = kv["autoAnalyze"] == "1";
+            vocalUnsure = kv["vocalUnsure"] == "1";   // v0.53: its level changes didn't land in this project
             analysis.setVocalOffset (vocalOffset, vocalFromYou);
+            analysis.setVocalUnsure (vocalUnsure);
             reevaluate();
             cachePrefs();
             ++analysisVersion;
@@ -810,7 +812,7 @@ void BridgeHub::setMixPrefsState (const juce::String& text)
 void BridgeHub::cachePrefs()
 {
     const auto text = "vocalOffset=" + juce::String (vocalOffset, 2) + ";vocalFromYou=" + (vocalFromYou ? "1" : "0")
-                    + ";autoAnalyze=" + (autoAnalyze ? "1" : "0") + ";vocalTargets=3";
+                    + ";autoAnalyze=" + (autoAnalyze ? "1" : "0") + ";vocalTargets=3" + (vocalUnsure ? ";vocalUnsure=1" : "");
     const juce::ScopedLock sl (protectedLock);
     prefsCache = text;
 }
@@ -1148,6 +1150,7 @@ bool BridgeHub::loadAdvice (const std::string& bytes)
 
     analysis = std::move (heard);
     analysis.setVocalOffset (vocalOffset, vocalFromYou);
+    analysis.setVocalUnsure (vocalUnsure);
     useSnapshot (std::move (snap));
     if (! assistKept)
     {
@@ -1331,6 +1334,7 @@ void BridgeHub::reevaluate()
     auto& heard = listeningAgain ? adviceAnalysis : analysis;
     if (! report.valid || ! heard.hasMoments()) return;
     heard.setVocalOffset (vocalOffset, vocalFromYou);
+    heard.setVocalUnsure (vocalUnsure);
     applyMusicBus (heard, fadersAtAnalysis);
     // The music group isn't a channel of its own music: never "without a Link".
     std::vector<std::string> unheard;
@@ -1661,12 +1665,36 @@ void BridgeHub::useSnapshot (AtAnalysis at)
     mixProcAtAnalysis = at.mix;
 }
 
+void BridgeHub::checkLevelLanded (double measured)
+{
+    // v0.53: the first fresh measurement after a plan moved the vocal against the band. Not where the plan put it (and
+    // hardly moved): the measurement doesn't follow the faders in this project, so moving the vocal again would only
+    // push further (the user's mix went to all vocal in four Auto Mixes). From now on that is left to your faders.
+    const auto c = levelCheck;
+    levelCheck = {};
+    if (mixology::mix::levelChangeLanded (c.before, c.expected, measured)) return;
+    vocalUnsure = true;
+    analysis.setVocalUnsure (true);
+    autoListen.analysis().setVocalUnsure (true);
+    juce::Logger::writeToLog ("Mixology: the vocal move didn't land (" + juce::String (c.before, 1) + " -> expected " + juce::String (c.expected, 1)
+                              + ", measured " + juce::String (measured, 1) + "): vocal moves off for this project");
+    reevaluate();
+    cachePrefs();
+    ++adviceSerial;
+    ++analysisVersion;
+}
+
 void BridgeHub::finishAnalysis()
 {
     const auto unheard = unheardNow();
     useSnapshot (snapshotNow());
     applyMusicBus (analysis, fadersAtAnalysis);
     report = analysis.evaluate (settingsForAnalysis(), unheard);
+    if (levelCheck.active && analyzeStartMs > levelCheck.appliedMs && report.hasVocalRatio)
+    {
+        checkLevelLanded (report.vocalRatio);
+        report = analysis.evaluate (settingsForAnalysis(), unheard);   // (with its verdict)
+    }
     dropLiveHeardBy (report);   // AUTO's own listens: the ones this one didn't hear stay in
     mergeLiveInto (report);
     applyLiveSnapshots();
@@ -1740,13 +1768,15 @@ void BridgeHub::autoTick (const mixology::AnalysisFrame& mixFrame, std::vector<m
     m.mix = mixFrame;
     m.tracks = std::move (tracks);
     const auto step = autoListen.add (std::move (m), autoMixKey());
-    if (step == mix::AutoAnalyze::Step::restarted) autoSnapshot = snapshotNow();
+    if (step == mix::AutoAnalyze::Step::restarted) { autoSnapshot = snapshotNow(); autoListenStartMs = juce::Time::currentTimeMillis(); }
     if (step == mix::AutoAnalyze::Step::check)
     {
         auto& a = autoListen.analysis();
         a.setVocalOffset (vocalOffset, vocalFromYou);
+        a.setVocalUnsure (vocalUnsure);
         applyMusicBus (a, autoSnapshot.faders);
         const auto own = a.evaluate (settingsForAnalysis(), unheardNow());
+        if (levelCheck.active && autoListenStartMs > levelCheck.appliedMs && own.hasVocalRatio) checkLevelLanded (own.vocalRatio);
         auto fresh = own;
         mergeLiveInto (fresh, &own);   // the tracks AUTO heard on its own (that this listen didn't hear)
         autoCheckedMs = juce::Time::currentTimeMillis();
@@ -2426,6 +2456,21 @@ juce::var BridgeHub::command (const juce::String& name, const juce::var& arg)
                    "Saturation with it, so it sounds the same, only at a normal level. Play the song for about 20 seconds so Mixology hears the new levels, "
                    "then open this tool again.";
     }
+    else if ((name == "fixPoint" || name == "fixPhase") && arg.getProperty ("id", juce::var()).toString() == "vocal-unsure")
+    {
+        // v0.53: "measure the vocal again" (after moving Mixology first on the Stereo Out, say): the vocal moves come
+        // back, and the next one is checked the same way.
+        vocalUnsure = false;
+        levelCheck = {};
+        analysis.setVocalUnsure (false);
+        autoListen.analysis().setVocalUnsure (false);
+        reevaluate();
+        cachePrefs();
+        ++adviceSerial;
+        ++analysisVersion;
+        info = "Done: Mixology measures your vocal against the music again. Run Analyze Mix (or play the song with Auto Analyze on); "
+               "if its next change to the vocal doesn't land either, it says so again.";
+    }
     else if (name == "fixPoint" || name == "fixPhase")
     {
         // v0.47 the Mix Assistant's FIX IT: only the changes that fix that one point (mix::makeFixPlan), applied like a
@@ -2486,6 +2531,7 @@ juce::var BridgeHub::command (const juce::String& name, const juce::var& arg)
         if (r.ok)
         {
             analysis.setVocalOffset (vocalOffset, vocalFromYou);
+            analysis.setVocalUnsure (vocalUnsure);
             reevaluate();
             cachePrefs();
             ++analysisVersion;
@@ -3217,6 +3263,11 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
         pendingPlans.push_back ({ next.bridgeSerial, id, steps });
     lastApply = std::move (next);
     ++applyVersion;
+    // v0.53: a plan that moves the vocal against the band (3 dB or more), applied whole: the next fresh measurement
+    // checks it landed (checkLevelLanded).
+    levelCheck = {};
+    if (currentPlan.vocalCheck && list != nullptr && list->size() == static_cast<int> (currentPlan.changes.size()) && ! vocalUnsure)
+        levelCheck = { true, currentPlan.vocalBefore, currentPlan.vocalExpected, juce::Time::currentTimeMillis() };
 
     std::vector<std::string> parts;
     if (! steps.empty()) parts.push_back ("moving " + std::to_string (steps.size()) + " channel" + (steps.size() == 1 ? "" : "s") + " in {daw}");
@@ -3236,6 +3287,7 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
 mixology::BridgeSession::Result BridgeHub::undoLastApply (std::string& info)
 {
     if (! lastApply.valid) return { false, "Nothing to undo." };
+    levelCheck = {};   // (the change it would check is gone)
     if (bridge.busy() || lastApply.waitingForBridge) return { false, "Wait until Mixology has finished applying." };
     const auto serial = bridge.planProgress().serial + 1;
     if (! lastApply.bridgeUndo.empty())
@@ -3739,6 +3791,7 @@ juce::var BridgeHub::autoCommand (const juce::var& arg)
         trackListen.name = autoState.name;
         trackListen.heard.begin (report.valid ? report.style : autoStyleKnown ? autoStyle : mix::Style {});
         trackListen.heard.setVocalOffset (vocalOffset, vocalFromYou);
+        trackListen.heard.setVocalUnsure (vocalUnsure);
         trackListen.startedAt = now();
         trackListen.played = 0;
         trackListen.key = trackKey (hash);
@@ -3922,6 +3975,8 @@ mixology::BridgeSession::Result BridgeHub::startAnalyzeMix (const mixology::mix:
     }
     analysis.begin (style);
     analysis.setVocalOffset (vocalOffset, vocalFromYou);
+    analysis.setVocalUnsure (vocalUnsure);
+    analyzeStartMs = juce::Time::currentTimeMillis();
     autoListen.reset();
     if (bridge.link() == mixology::BridgeSession::Link::connected && bridge.scanAllChannels (t).ok)
         analyzeState = Analyze::reading;   // first every channel's fader, then listen
@@ -4098,6 +4153,7 @@ std::string BridgeHub::rackCoach (const std::string& step, std::uint32_t hash)
             trackListen.name = name;
             trackListen.heard.begin (report.valid ? report.style : autoStyleKnown ? autoStyle : mix::Style {});
             trackListen.heard.setVocalOffset (vocalOffset, vocalFromYou);
+            trackListen.heard.setVocalUnsure (vocalUnsure);
             trackListen.startedAt = now();
             trackListen.played = 0;
             trackListen.key = trackKey (hash);
@@ -4438,6 +4494,7 @@ void BridgeHub::mergeLiveInto (mixology::mix::Report& r, const mixology::mix::Re
         if (heardOnItsOwn != nullptr && mixology::mix::heardEnough (*heardOnItsOwn, hash)) continue;   // a newer listen heard it
         auto heard = lt.heard;
         heard.setVocalOffset (vocalOffset, vocalFromYou);
+        heard.setVocalUnsure (vocalUnsure);
         applyMusicBus (heard, fadersAtAnalysis);
         r = mixology::mix::mergeTrack (r, heard.evaluate (settingsForAnalysis(), {}), hash);
     }

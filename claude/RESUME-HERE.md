@@ -1750,3 +1750,17 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       settings. Mixology's mud card fires above +2.5 (200 - 500 Hz), its FIX IT = Clean Up's mud cuts. Advice: V14 +
       style level + Harmonics Mix 25 % + the mud FIX IT, then a new bounce to measure.
     - Beta 55 (run 52664143871, Mixology 0.52.0 at 12e933b + Masterology 0.48.0): Windows installer artifact 18205902030 green; CI green on 12e933b.
+  - Round 14 (2026-12-30): History screenshots (Beta 55): Auto Mix 09:01 (undone), 09:02, Balance 09:03, FIX ITs (drums
+    0.8 -> 4.8, mud), Auto Mix 09:05, Polish, Clean Up, Auto Mix 09:06. Each Auto Mix: every instrument and the groups
+    'Beat' (and 'Marty Jones') down 2.7 - 4.6 dB, vocals up 2.6 - 3.2 dB; over the session 808 -5.5 -> -15.3, Beat -6 ->
+    -15.8, 'Vox- Verse Rap' 1.5 -> 6.0. "it just keeps suggesting auto mixes that turn down the music ... whittling the
+    song down to all vocals". Cause (most likely): MixAnalysis's vocal ratio takes the beat as max(Links of the others,
+    Stereo Out loudness - vocals); their Stereo Out runs Key Compass and Koolaid Man BEFORE Mixology, so the Stereo Out
+    reads louder than the Links add up to and the excess grows with every vocal raise; routing by ear (gv / gi fit) must
+    have failed (non-linear?). Group channels without own sound moved with the band (unheard group 100). Asked the user:
+    what Koolaid Man does, what 'Marty Jones' / 'Yeah, Come On' are.
+    Mixology 0.53.0 (the guard, whatever the cause): Plan.vocalCheck / vocalBefore / vocalExpected (planBalance, moves
+    >= 3 dB); BridgeHub levelCheck armed on a whole-plan apply, checked on the first fresh measurement (autoListenStartMs
+    or analyzeStartMs after appliedMs) with mix::levelChangeLanded (within 3 dB, or >= half the way); not landed ->
+    vocalUnsure (saved: prefs vocalUnsure=1; Analysis::setVocalUnsure next to every setVocalOffset): "vocal-unsure" card
+    (FIX IT resets), planBalance skips step 2 and moves no unheard channel. Root-cause fix waits for their answers.

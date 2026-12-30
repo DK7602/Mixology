@@ -504,6 +504,12 @@ private:
 
     double vocalOffset = 0.0;          // your vocal setting (dB on top of the style's target)
     bool vocalFromYou = false;
+    // v0.53: a plan's vocal move that didn't land: no more vocal moves in this project (saved with it).
+    bool vocalUnsure = false;
+    struct LevelCheck { bool active = false; double before = 0.0, expected = 0.0; juce::int64 appliedMs = 0; };
+    LevelCheck levelCheck;   // the last applied plan's vocal move, waiting for a fresh measurement
+    juce::int64 autoListenStartMs = 0, analyzeStartMs = 0;
+    void checkLevelLanded (double measuredRatio);
     juce::String prefsCache, prefsPending;
     bool hasPendingPrefs = false;
     void cachePrefs();
