@@ -208,7 +208,7 @@ namespace mixology::mix
 
     /** v0.53: did a plan's move of the vocal against the rest of the mix land? `before` / `expected` from the plan,
         `measured` from the first fresh measurement after it was applied. It landed when the measurement is within
-        3 dB of where the plan expected it, or moved at least half the way there. A change that doesn't land means
+        3 dB of where the plan expected it, or moved between half and one and a half times as far. A change that doesn't land means
         something between the tracks and Mixology on the Stereo Out changes the level (a plug-in before Mixology there,
         groups, effect returns): moving the vocal again would only push further (the user's mix went from vocal -5 to
         all vocal in four Auto Mixes). */

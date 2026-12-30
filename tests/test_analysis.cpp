@@ -1681,6 +1681,9 @@ TEST_CASE ("Plans: a vocal move that doesn't land stops the vocal moves (no more
     CHECK_FALSE (levelChangeLanded (-8.0, -2.0, -7.2));    // hardly moved: the measurement doesn't follow the faders
     CHECK (levelChangeLanded (-3.0, -1.0, -3.0));          // a 2 dB move is too small to judge
     CHECK_FALSE (levelChangeLanded (-2.0, -8.0, -2.5));    // the other way too
+    CHECK_FALSE (levelChangeLanded (4.0, -2.0, -7.0));     // far past it: the music group up 6 dB read as 11 (v0.54.1)
+    CHECK (levelChangeLanded (4.0, -2.0, -4.8));           // a little past it (2.8 dB): fine
+    CHECK (levelChangeLanded (-10.0, -2.0, 2.0));          // 1.5x of a big move: still following the faders
 
     auto tracks = [] (int) { return std::vector<TrackSample> {
         sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Keys", padFrame (-12.0)),

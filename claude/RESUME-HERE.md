@@ -1795,3 +1795,10 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     (not moved by the vocal step or the loudness top-up, a note) when instrument tracks have Links and no music bus is
     marked; Plan.groupHints falls back to r.unheard so the question shows; tools.js asks "has no Mixology Link. Do your
     instruments play through it (a group, like Voxology's Beat group)?". Test fails without the fix.
+  - Round 17 (2026-12-30): Beat marked as the music group, re-analyzed: Balance wants "the music group" (Beat) 0.0 ->
+    -4.4, vocals +0.6, Pad +3.3 ("The vocal sits low: -7.0 dB ... usually -2.0"); 'Marty Jones' now has a Link (ad-libs).
+    Beat was -6.0 in the Auto Mix before the marking, so the Auto Mix after it most likely raised Beat ~6 dB (the
+    window shows "Undo Auto Mix"). Suspicion: the instruments SEND a copy to Beat for Voxology (Beat also reaching the
+    Stereo Out) instead of playing through it; then the music-group assumption (its fader on every instrument) is wrong
+    by its fader (-6). That also fits Beat reading as "music of its own" before. Asked: Undo Auto Mix, don't apply, mute
+    Beat and say whether the music disappears completely. Mixology 0.54.1: levelChangeLanded fails a > 1.5x overshoot.

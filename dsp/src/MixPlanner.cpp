@@ -3275,7 +3275,10 @@ namespace mixology::mix
         const double wanted = expected - before;
         if (std::abs (wanted) < 3.0) return true;   // too small to judge against the song's own swings
         if (std::abs (measured - expected) <= 3.0) return true;
-        return (measured - before) / wanted >= 0.5;
+        // Half the way or more, but not far past it: a measurement that jumped half again as far as the faders moved
+        // doesn't follow them either (v0.54.1: the user's music group moved 6 dB and the vocal read 11 dB lower).
+        const double share = (measured - before) / wanted;
+        return share >= 0.5 && share <= 1.5;
     }
 
     bool hasFix (const std::string& id)
