@@ -1783,3 +1783,8 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       group hints only when the Link-less channels add no sound of their own; this time the Stereo Out held more than
       the Links (Koolaid's zones, the two Link-less vocals), so Beat / Marty Jones / Yeah, Come On read as extra music
       (and moved with the band). Set Beat by hand: Tracks page, its role icon -> "Music group".
+    - Correction (the user: "I thought koolaid man updated transitions as the song changed"): yes, FOLLOW MY MIX
+      (Koolaid Man manual): each time the song plays it compares bar by bar with its copy, takes in changed bars and
+      re-renders the transitions on them in the background; so the zones lag one play-through behind a change (the
+      pass Auto Analyze listens to right after an Auto Mix). Its own manual also says: before the mastering plug-ins.
+      Beat: no Link (a group with a Link double counts its instruments); the Music group marking needs none.
