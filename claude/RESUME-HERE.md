@@ -1788,3 +1788,10 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       re-renders the transitions on them in the background; so the zones lag one play-through behind a change (the
       pass Auto Analyze listens to right after an Auto Mix). Its own manual also says: before the mastering plug-ins.
       Beat: no Link (a group with a Link double counts its instruments); the Music group marking needs none.
+  - Round 16 (2026-12-30): after the reorder (Mixology first), Auto Mix from V14 said "the vocal sits too far on top"
+    and wanted the band +1.5 dB (the right direction now: matches the measured bounces) but moved each instrument AND
+    'Beat' +1.5 (the user had set Beat's role to "Beat (whole)", which means a printed beat; Beat has no Link). Told
+    them: close it, Tracks page -> Beat's icon -> "Music group", reopen. Mixology 0.54.0: the unheard group is held
+    (not moved by the vocal step or the loudness top-up, a note) when instrument tracks have Links and no music bus is
+    marked; Plan.groupHints falls back to r.unheard so the question shows; tools.js asks "has no Mixology Link. Do your
+    instruments play through it (a group, like Voxology's Beat group)?". Test fails without the fix.

@@ -172,9 +172,10 @@ export async function openToolSheet(app, tool) {
   // ---- a channel that sounds like a group the instruments play through: ask once
   if (plan.groupHints && plan.groupHints.length) {
     const gh = el("div", "", body, { display: "flex", alignItems: "center", gap: "10px", margin: "0 0 10px", flex: "none", fontSize: "18px", flexWrap: "wrap" });
+    // v0.54: asked about every channel without a Link (Mixology leaves them alone until you say)
     el("span", "", gh, { color: "var(--text-dim)" }).textContent = plan.groupHints.length === 1
-      ? `'${plan.groupHints[0]}' is a group (Mixology allows for it). Optional: move the music on it instead of each instrument?`
-      : "These channels are groups (Mixology allows for them). Optional: move the music on one of them instead of each instrument?";
+      ? `'${plan.groupHints[0]}' has no Mixology Link. Do your instruments play through it (a group, like Voxology's Beat group)? Then Mixology moves the music on it:`
+      : "These channels have no Mixology Link. Do your instruments play through one of them (a group, like Voxology's Beat group)? Then Mixology moves the music on it:";
     for (const n of plan.groupHints) {
       const b = el("button", "small-btn", gh);
       b.textContent = plan.groupHints.length === 1 ? "Yes, the music plays through it" : `Yes: '${n}'`;

@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.53.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.54.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -483,8 +483,13 @@ list: every change it wants to make, **now → new**, and why, in plain words. U
   Balance put a hip hop 808 1 dB over the kick, which buried the kick's punch). Then the lead vocal against the rest of the mix, at most 4 dB per Apply, and ad-libs under the
   vocal. The overall loudness stays the same, so you can judge before / after fairly (louder always sounds
   "better" at first). Tracks of one kind move together, so their balance among themselves stays yours. Channels
-  without a Link (e.g. a printed beat) move with the rest of the band; when such a channel carries a big part of
-  the band, Mixology doesn't judge the instruments against each other (it can't hear the beat's parts).
+  without a Link (e.g. a printed beat) move with the rest of the band only when none of your instruments has a Link
+  of its own; when such a channel carries a big part of the band, Mixology doesn't judge the instruments against each
+  other (it can't hear the beat's parts). When your instruments do have Links, a channel without one is most likely a
+  group they play through (like Voxology's "Beat" group) or a part of its own (a one-off vocal): since 0.54 Balance and
+  Auto Mix leave it where it is and ask "Do your instruments play through it?". **Yes** makes it the **Music group**
+  (the same as the Tracks page's Music group): the music then moves on that one fader. Before, Auto Mix moved the group
+  and every instrument in it, so the music moved twice as far.
   **Your vocal, your ears.** At the top: "Your vocal right now sounds: Too quiet / Right / Too loud". Mixology
   measures where your vocal sits; your answer sets where it should sit, saved with the song. The advice, Balance
   and Auto Mix follow it from then on ("Use the style's level" goes back to the genre's usual level, as released

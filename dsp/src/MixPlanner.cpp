@@ -401,9 +401,10 @@ namespace mixology::mix
                 double e = 0.0;          // loudness energy of its tracks together
                 double move = 0.0;
                 double offDb = 0.0;      // step 1: how far it sits from the style's balance (dB)
+                bool held = false;       // v0.54: channels without a Link that stay where they are (see below)
                 std::vector<Member> members;
                 std::vector<std::string> why;
-                bool anyMovable() const { return std::any_of (members.begin(), members.end(), [] (const Member& m) { return movable (m.ch); }); }
+                bool anyMovable() const { return ! held && std::any_of (members.begin(), members.end(), [] (const Member& m) { return movable (m.ch); }); }
                 double level() const { return toDb (e); }
                 bool anyExtra() const { return std::any_of (members.begin(), members.end(), [] (const Member& m) { return m.extra != 0.0; }); }
                 // Its energy after moving `by` dB, each member's own move on top.
@@ -456,6 +457,27 @@ namespace mixology::mix
                 heardE[100] = toE (r.unheardLoudness);
             }
             if (groups.empty()) return {};
+            // v0.54: channels without a Link stay where they are when the instruments have Links of their own. Then such a
+            // channel is most likely a group they play through (Voxology's "Beat" group: moving it and every instrument
+            // moved the music twice) or a part of its own Mixology can't hear (a one-off vocal): Balance asks instead
+            // (Plan.groupHints). Only a beat without a Link that IS the music (no instrument tracks with a Link) moves.
+            if (auto u = groups.find (100); u != groups.end() && look.musicBus == nullptr)
+            {
+                bool linkedMusic = false;
+                for (const auto& [k, g] : groups)
+                    if (k != 100 && ! g.unheard && g.role != Role::vox && g.role != Role::adlibs && g.role != Role::fx) linkedMusic = true;
+                if (linkedMusic)
+                {
+                    u->second.held = true;
+                    std::vector<std::string> names;
+                    for (const auto& m : u->second.members) names.push_back (m.name);
+                    plan.notes.push_back (joinNames (names) + (names.size() == 1 ? " has" : " have") + " no Mixology Link, so Mixology leaves "
+                                          + (names.size() == 1 ? "its fader" : "their faders") + " alone: your instruments have Links of their own, so "
+                                          + (names.size() == 1 ? "it is" : "each is") + " either a group they play through (moving both would move the music twice) "
+                                            "or a part of its own. A group: answer the question at the top (or Tracks page: Music group). A part of its own "
+                                            "(a vocal, a printed beat): insert Mixology Link on it.");
+                }
+            }
             if (movedChannels > 0)
                 plan.notes.push_back (std::to_string (movedChannels) + " fader" + (movedChannels == 1 ? " has" : "s have")
                                       + " moved since Analyze Mix: this plan allows for that. For fresh measurements (after EQ or bigger changes), Analyze Mix again.");
@@ -689,7 +711,7 @@ namespace mixology::mix
                         const std::string reason = rm < 0.0 ? "makes room for the vocal" : "the vocal sits too far on top";
                         if (busActive) { busMove += rm; busWhy.push_back (reason); }
                         for (auto& [k, g] : groups)
-                            if (isRest (g) && ! g.viaBus)
+                            if (isRest (g) && ! g.viaBus && ! g.held)
                             {
                                 g.move += rm;
                                 g.why.push_back (reason);
@@ -718,7 +740,7 @@ namespace mixology::mix
                 {
                     total += g.e;
                     after += g.eAfter (eff (g));
-                    if (! g.viaBus) anyLocked = anyLocked || ! g.anyMovable();
+                    if (! g.viaBus && ! g.held) anyLocked = anyLocked || ! g.anyMovable();
                 }
                 double c = std::clamp (toDb (total) - toDb (after), -6.0, 6.0);
                 if (c > 0.0)   // never past the top of a fader (that would undo the balance)
@@ -731,7 +753,7 @@ namespace mixology::mix
                 }
                 if (! anyLocked && std::abs (c) >= 1.0)
                 {
-                    for (auto& [k, g] : groups) if (! g.viaBus) g.move += c;
+                    for (auto& [k, g] : groups) if (! g.viaBus && ! g.held) g.move += c;
                     if (busActive) busMove += c;
                 }
             }
@@ -777,6 +799,7 @@ namespace mixology::mix
             {
                 if (std::abs (g.move) < 0.5 && ! g.anyExtra()) continue;
                 if (! g.anyExtra()) moved.push_back ({ g.move, kindWords (g) });
+                if (g.held) continue;   // (said above)
                 for (const auto& m : g.members)
                 {
                     const double move = g.move + m.extra;
@@ -3541,7 +3564,14 @@ namespace mixology::mix
         }
         plan.valid = true;
         const Lookup look (channels);
-        if (look.musicBus == nullptr && (tool == Tool::autoMix || tool == Tool::balance)) plan.groupHints = r.groupHints;
+        if (look.musicBus == nullptr && (tool == Tool::autoMix || tool == Tool::balance))
+        {
+            plan.groupHints = r.groupHints;
+            // v0.54: channels without a Link Balance left alone (instruments with Links of their own): ask about them too.
+            if (plan.groupHints.empty() && ! r.unheard.empty())
+                for (const auto& t : r.tracks)
+                    if (counts (t) && t.role != Role::vox && t.role != Role::adlibs && t.role != Role::fx) { plan.groupHints = r.unheard; break; }
+        }
         std::vector<std::string> parts;
         auto add = [&] (const std::string& s) { if (! s.empty()) parts.push_back (s); };
         if (tool == Tool::autoMix || tool == Tool::balance) add (planBalance (r, look, mix, plan));

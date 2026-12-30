@@ -1461,6 +1461,42 @@ TEST_CASE ("Plans: Balance moves channels without a Link with the rest of the be
     CHECK (beat->wanted - beat->from == Catch::Approx (bass->wanted - bass->from));   // they keep their balance
 }
 
+TEST_CASE ("Plans: a channel without a Link isn't moved when the instruments have Links (a group, like Voxology's Beat)", "[plan]")
+{
+    // v0.54, the user's song: every instrument plays through a 'Beat' group (no Link, for Voxology's key detection).
+    // Auto Mix moved each instrument AND Beat, so the music moved twice as far. Now Beat stays and Balance asks.
+    Analysis a;
+    a.begin (Style {});
+    for (int i = 0; i < 150; ++i)
+    {
+        Moment m;
+        m.tracks = { sample ("Lead Vox", vocalFrame (-8.0)), sample ("Kick", kickFrame()), sample ("Keys", padFrame (-14.0)) };
+        auto all = m.tracks;
+        all.push_back (sample ("Beat", padFrame (-12.0)));   // sound of its own, as the Stereo Out read it in the user's song
+        m.mix = mixOf (all);
+        a.add (m);
+    }
+    const auto r = a.evaluate ({}, { "Beat" });
+    REQUIRE (r.unheardLoudness > -100.0);   // the Stereo Out holds more than the Links: Beat reads as music of its own
+    std::vector<ChannelNow> chans { channel ("Lead Vox"), channel ("Kick"), channel ("Keys"), channel ("Beat", -6.0, 0.0, false) };
+    for (auto tool : { Tool::balance, Tool::autoMix })
+    {
+        const auto p = makePlan (tool, r, chans);
+        std::string what;
+        for (const auto& c : p.changes) what += c.name + " " + c.kind + " " + std::to_string (c.wanted - c.from) + "\n";
+        for (const auto& n : p.notes) what += n + "\n";
+        INFO (what);
+        CHECK (change (p, "Beat", "level") == nullptr);
+        REQUIRE (! p.groupHints.empty());
+        CHECK (p.groupHints.front() == "Beat");
+        CHECK (noted (p, "'Beat' has no Mixology Link, so Mixology leaves its fader alone"));
+    }
+    // Marked as the music group: the music moves on it (one fader), the question is gone.
+    chans[3].musicBus = true;
+    const auto q = makePlan (Tool::balance, r, chans);
+    CHECK (q.groupHints.empty());
+}
+
 TEST_CASE ("Plans: a full drum kit on one track weighs like the drums", "[plan]")
 {
     // Rock: guitars and one "Drum Machine" track (perc): no kick / snare / hats tracks.
