@@ -1749,3 +1749,4 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       REMASTER) most likely from the 808 Harmonics (its notes copied at 100 - 300 Hz). Not certain without their
       settings. Mixology's mud card fires above +2.5 (200 - 500 Hz), its FIX IT = Clean Up's mud cuts. Advice: V14 +
       style level + Harmonics Mix 25 % + the mud FIX IT, then a new bounce to measure.
+    - Beta 55 (run 52664143871, Mixology 0.52.0 at 12e933b + Masterology 0.48.0): Windows installer artifact 18205902030 green; CI green on 12e933b.
