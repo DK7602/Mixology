@@ -236,16 +236,6 @@ namespace mixology::mix
     // Roles
 
     double vocalTargetFor (const std::string& styleKey) { return vocalTarget (styleKey); }
-    double vocalTargetBefore044 (const std::string& styleKey)
-    {
-        const auto genre = styleKey.substr (0, styleKey.find ('.'));
-        if (genre == "rock") return -1.0;
-        if (genre == "cinematic") return -2.0;
-        if (genre == "electronic" || genre == "jazz") return 0.0;
-        if (genre == "trap" || genre == "afro") return 0.5;
-        if (genre == "pop" || genre == "country" || genre == "rnb" || genre == "folk") return 1.5;
-        return 1.0;
-    }
 
     const PairCheck* pairCheck (const Report& r, std::uint32_t a, std::uint32_t b)
     {

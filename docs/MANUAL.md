@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.51.1 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.52.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -483,7 +483,9 @@ list: every change it wants to make, **now → new**, and why, in plain words. U
   songs have it, on every vocal track since 0.51.1). Your setting shows next to released songs' level ("Aiming for your
   setting (+0.2 dB against the band: 2.2 dB louder than released Hip Hop - West Coast songs (-2.0 dB))"), so a setting
   that keeps the vocal far louder or quieter than released songs is easy to spot. The same buttons are on the Mix
-  Assistant's vocal points.
+  Assistant's vocal points. A vocal setting saved before version 0.52 was made against Mixology's older levels
+  (before they were measured on pro songs), so 0.52 clears it once, for the whole vocal and each track: Balance and
+  Auto Mix start from the pro level, and your ears set it again from there.
   **One vocal track at a time.** A verse and a hook on their own tracks can want different levels. On the Mix
   Assistant's vocal point, **Set it for:** lists your lead vocal tracks: click one (it lights up), and Mixology says
   where that track sits while it sings; then **Too quiet / Sounds right / Too loud** set it for that track only (the

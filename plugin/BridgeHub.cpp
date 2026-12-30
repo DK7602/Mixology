@@ -437,18 +437,19 @@ void BridgeHub::timerCallback()
                 kv.set (item.upToFirstOccurrenceOf ("=", false, false).trim(), item.fromFirstOccurrenceOf ("=", false, false).trim());
             vocalOffset = juce::jlimit (-24.0, 24.0, kv["vocalOffset"].getDoubleValue());
             vocalFromYou = kv["vocalFromYou"] == "1";
-            // Your vocal setting is a step from the style's vocal level. v0.44 moved those levels down 2 - 4 dB (measured
-            // on released songs), so a setting saved before (no "vocalTargets" yet) moves up by the same step: the vocal
-            // you chose stays where you chose it, instead of the new level and your old step both pulling it down.
-            if (! kv.containsKey ("vocalTargets"))
+            // v0.52: a vocal setting saved before (vocalTargets under 3) was made against Mixology's older levels: before
+            // the levels measured on pro songs (v0.44), or carried over from them (v0.47 kept the old aim, which kept the
+            // vocal 2 - 3 dB louder than pro songs). It is cleared once, the whole vocal's and every track's own, so
+            // Balance and Auto Mix start from the pro level and your ears set it again from there. The user: "it needs to
+            // disregard my old saved settings. Those were based on old versions and levels."
+            if (kv["vocalTargets"].getIntValue() < 3)
             {
-                const auto key = report.valid ? report.style.key : autoStyle.key;   // (the style the vocal was set for)
-                const double carry = mixology::mix::vocalTargetBefore044 (key) - mixology::mix::vocalTargetFor (key);
-                if (vocalFromYou) vocalOffset = juce::jlimit (-24.0, 24.0, vocalOffset + carry);
-                bool moved = false;
+                vocalOffset = 0.0;
+                vocalFromYou = false;
+                bool cleared = false;
                 for (auto& [hash, ts] : trackSettings)
-                    if (ts.vocalOffset) { ts.vocalOffset = juce::jlimit (-24.0, 24.0, *ts.vocalOffset + carry); moved = true; }
-                if (moved) cacheTrackSettings();
+                    if (ts.vocalOffset) { ts.vocalOffset.reset(); cleared = true; }
+                if (cleared) cacheTrackSettings();
             }
             autoAnalyze = kv["autoAnalyze"] == "1";
             analysis.setVocalOffset (vocalOffset, vocalFromYou);
@@ -809,7 +810,7 @@ void BridgeHub::setMixPrefsState (const juce::String& text)
 void BridgeHub::cachePrefs()
 {
     const auto text = "vocalOffset=" + juce::String (vocalOffset, 2) + ";vocalFromYou=" + (vocalFromYou ? "1" : "0")
-                    + ";autoAnalyze=" + (autoAnalyze ? "1" : "0") + ";vocalTargets=2";
+                    + ";autoAnalyze=" + (autoAnalyze ? "1" : "0") + ";vocalTargets=3";
     const juce::ScopedLock sl (protectedLock);
     prefsCache = text;
 }

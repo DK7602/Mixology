@@ -1739,3 +1739,13 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     which the 0.47 carry-over kept from the old (too loud) targets. Told them: start again from V14, press "Use the
     style's level" in Balance. Mixology 0.51.1: the vocal line shows the setting against released songs' level
     (styleVocalTarget to the UI), and "Use the style's level" also clears per-track vocal settings.
+    - Then: "Oh it needs to disregard my old saved settings. Those were based on old versions and levels. Would you
+      recommend using the style as default for now and then I can change as I go from here?" -> yes. Mixology 0.52.0:
+      prefs without vocalTargets=3 clear vocalOffset / vocalFromYou and every trackSettings vocalOffset once (cachePrefs
+      now writes vocalTargets=3); the 0.47 carry-over and vocalTargetBefore044 removed. (Assumes the track settings
+      arrive in the same tick as the prefs or before, as the carry-over did.)
+    - Then: "But what about it lowering the music and bringing the mud back?" Told them: the music bed drop came with
+      the old vocal aim (and the vocal pocket dips thin the music a little); the mud (+2.9 vs +1.8 in the first
+      REMASTER) most likely from the 808 Harmonics (its notes copied at 100 - 300 Hz). Not certain without their
+      settings. Mixology's mud card fires above +2.5 (200 - 500 Hz), its FIX IT = Clean Up's mud cuts. Advice: V14 +
+      style level + Harmonics Mix 25 % + the mud FIX IT, then a new bounce to measure.
