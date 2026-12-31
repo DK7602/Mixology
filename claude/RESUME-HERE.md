@@ -1828,3 +1828,6 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     stays with the beat; each moment's extra is shared in proportion. Old -9.7 vs true +7.2 -> +5.6; Link-less keys
     still exact. Only when routing by ear didn't settle it; otherwise unchanged (292/292 ctest).
     Told the user: not chasing its tail but mis-measuring; keep the undo; press nothing else until 0.55.
+    - Beta 59 (run 52879987928, Mixology 0.55.0 at e58e15f + Masterology 0.48.0): Windows installer artifact
+      18294488846 green; CI green on e58e15f. macOS parts of Mixology / Masterology still queued when Windows finished.
+      Waiting on: the user's Analyze Mix + Auto Mix screenshot on Beta 59 (expect small vocal moves only).
