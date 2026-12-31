@@ -1887,3 +1887,9 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     Voxology box cut repeats once Auto Analyze has heard it (boxCutSince only blocks until the next listen): cap the
     total per vocal (~3 dB). The Auto Mix vocal move (+7 relative) matches a quiet vocal before the master (Stem EQ
     lifts it after), so v0.55 doesn't look broken. Offered: fix both loops + the Masterology note.
+    - The user: they didn't move the Stem EQ knob: Masterology's Auto Analyze suggested it and they tapped "try it"
+      (AutoMasterController::takeFresh puts r.stemSuggestion into the fresh values), before bouncing V.2. So Masterology
+      walked its own vocal boost down (8.5 -> 6 -> 4: it hears the vocal loud in the master) while Mixology, before
+      the master, hears it quiet and raises it: two controllers on one vocal level. Proposed: with Mixology right
+      before Masterology (placement verdict + analysed hand-off), Masterology stops suggesting vocal stem moves and
+      offers Stem EQ back to 0 instead; plus the two Mixology loops and the stale / ambiguous "try +6.0 dB" note.
