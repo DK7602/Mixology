@@ -1054,26 +1054,81 @@ namespace mixology::mix
         }
         if (! vocals.empty())
         {
-            std::vector<double> ratios;
-            std::map<std::uint32_t, std::vector<double>> each;   // every vocal track on its own, while it sings
+            struct At { double vE = 0.0, aE = 0.0, bE = 0.0, mixE = 0.0; std::vector<std::pair<std::uint32_t, double>> singing; };
+            std::vector<At> at;
+            at.reserve (moments.size());
             for (const auto& m : moments)
             {
-                double vE = 0.0, aE = 0.0, bE = 0.0;
-                std::vector<std::pair<std::uint32_t, double>> singing;
+                At x;
                 for (const auto& t : m.tracks)
                 {
                     const auto key = keyOf (t);
                     const auto& a = acc.at (key);
                     if (! activeIn (t, a.maxLoud)) continue;
                     const double e = toE (t.frame.loudness + t.faderDb + busOf (key));
-                    if (std::find (vocals.begin(), vocals.end(), key) != vocals.end()) { vE += e; singing.push_back ({ key, e }); }
-                    else if (std::find (adlibs.begin(), adlibs.end(), key) != adlibs.end()) aE += e;
-                    else if (std::find (others.begin(), others.end(), key) != others.end()) bE += e;
+                    if (std::find (vocals.begin(), vocals.end(), key) != vocals.end()) { x.vE += e; x.singing.push_back ({ key, e }); }
+                    else if (std::find (adlibs.begin(), adlibs.end(), key) != adlibs.end()) x.aE += e;
+                    else if (std::find (others.begin(), others.end(), key) != others.end()) x.bE += e;
                 }
-                if (! m.mix.silent) bE = std::max (bE, toE (m.mix.loudness) - vE - aE);
+                x.mixE = m.mix.silent ? 0.0 : toE (m.mix.loudness);
+                at.push_back (std::move (x));
+            }
+            // v0.55: when the sound doesn't settle the routing, the Stereo Out can hold more than the Links add up to.
+            // Whose is it? Where the vocals rest, the Stereo Out against the instruments' Links gives what the beat
+            // adds on its way (channels without a Link that play along, a group's fader); what is left over while the
+            // vocal sings comes with the vocal (a vocal group's fader, processing after its Link, its reverb / delay
+            // returns). Each moment's extra is shared out between the two that way. Counting all of it as beat read a
+            // vocal 15 dB too low, and Auto Mix turned the music down.
+            double beatGain = 1.0, vocalGain = 1.0, alongside = 0.0;
+            if (! r.routingFromSound && ! others.empty())
+            {
+                double restMix = 0.0, restBeat = 0.0;
+                int rests = 0;
+                for (const auto& x : at)
+                    if (x.vE <= 0.0 && x.aE <= 0.0 && x.bE > 1.0e-12 && x.mixE > 0.0) { restMix += x.mixE; restBeat += x.bE; ++rests; }
+                if (rests >= 20)
+                {
+                    beatGain = std::clamp (restMix / restBeat, 0.1, 10.0);
+                    // What grows with the vocal is the vocal's: the slope of the leftover against the vocal's level
+                    // (music without a Link that happens to play more in the sung parts stays out of it).
+                    double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
+                    int sung = 0;
+                    for (const auto& x : at)
+                        if (x.vE > 0.0 && x.bE > 1.0e-12 && x.mixE > 0.0)
+                        {
+                            const double y = x.mixE - beatGain * x.bE - x.aE;
+                            sx += x.vE; sy += y; sxx += x.vE * x.vE; sxy += x.vE * y;
+                            ++sung;
+                        }
+                    if (sung >= 5 && sx > 0.0)
+                    {
+                        const double n = sung, mx = sx / n, varX = sxx / n - mx * mx;
+                        const double gain = varX > 0.04 * mx * mx ? (sxy / n - mx * sy / n) / varX : sy / sx;
+                        vocalGain = std::clamp (gain, 0.03, 30.0);
+                        alongside = std::max (0.0, sy / n - vocalGain * mx);   // the rest of the leftover: not the vocal's
+                    }
+                    r.vocalFromRest = vocalGain > 1.0;
+                    r.vocalExtraDb = toDb (vocalGain);
+                    r.beatExtraDb = toDb (beatGain);
+                }
+            }
+            std::vector<double> ratios;
+            std::map<std::uint32_t, std::vector<double>> each;   // every vocal track on its own, while it sings
+            for (const auto& x : at)
+            {
+                double bE = x.bE, vE = x.vE;
+                const double extra = x.mixE > 0.0 ? x.mixE - x.vE - x.aE - x.bE : 0.0;
+                if (extra > 0.0)
+                {
+                    // Shared out the way the leftover goes on average: with the vocal's level, or not.
+                    const double wV = std::max (0.0, vocalGain - 1.0) * x.vE, wB = std::max (0.0, beatGain - 1.0) * x.bE + (x.vE > 0.0 ? alongside : 0.0);
+                    const double toVocal = wV > 0.0 ? extra * wV / (wV + wB) : 0.0;
+                    vE += toVocal;
+                    bE += extra - toVocal;
+                }
                 if (vE > 0.0 && bE > 1.0e-12) ratios.push_back (toDb (vE) - toDb (bE));
                 if (bE > 1.0e-12)
-                    for (const auto& [key, e] : singing) each[key].push_back (toDb (e) - toDb (bE));
+                    for (const auto& [key, e] : x.singing) each[key].push_back (toDb (e * vE / std::max (1.0e-30, x.vE)) - toDb (bE));
             }
             auto median = [] (std::vector<double> v) {
                 std::nth_element (v.begin(), v.begin() + static_cast<long> (v.size() / 2), v.end());

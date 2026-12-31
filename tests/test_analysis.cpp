@@ -1130,6 +1130,84 @@ TEST_CASE ("Plans: nothing without Analyze Mix", "[plan]")
     CHECK (p.summary.find ("Analyze Mix") != std::string::npos);
 }
 
+TEST_CASE ("Analyze Mix: what reaches the Stereo Out with the vocal counts for the vocal, not the beat", "[analysis][vocal]")
+{
+    // The vocal reaches the Stereo Out louder than its Link hears it (a vocal group's fader, processing after the
+    // Link), with its reverb / delay on an effect return without a Link, so the sound alone can't work out the
+    // routing. Up to v0.54 everything the Links didn't account for counted as beat: this vocal, 7 dB over the beat,
+    // read 10 dB under it, and Auto Mix turned the music down to fix it. Music without a Link that comes and goes
+    // still counts as beat.
+    struct Run { mixology::mix::Report r; double truth; };
+    auto run = [] (double vocalBoost, double fxRel, bool linklessKeys) {
+        std::mt19937 rng (11);
+        std::uniform_real_distribution<double> wob (-6.0, 6.0);
+        auto energy = [] (const AnalysisFrame& f) {
+            double e = 0.0;
+            if (! f.silent) for (auto b : f.bandDb) e += std::pow (10.0, b / 10.0);
+            return e;
+        };
+        Analysis a;
+        a.begin (Style {});
+        std::vector<double> truth;
+        for (int i = 0; i < 300; ++i)
+        {
+            const bool sings = (i % 10) < 7, keysOn = linklessKeys && (i % 20) < 12;
+            const double vl = -16.0 + wob (rng) * 0.8, fx = vl + vocalBoost + fxRel + wob (rng);
+            const bool fxOn = fxRel > -50.0 && (sings || (i % 10) == 7);   // a short tail after each line
+            Moment m;
+            m.tracks = { sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Hats", hatsFrame()),
+                         sample ("Lead Vox", sings ? vocalFrame (vl) : silentFrame()) };
+            auto heard = m.tracks;
+            heard.back() = sample ("Lead Vox", sings ? vocalFrame (vl + vocalBoost) : silentFrame());
+            heard.push_back (sample ("Vox FX", fxOn ? shaped ([=] (int b) { return bump (b, 18, 6.0, fx); }, 6.0, 0.6) : silentFrame()));
+            heard.push_back (sample ("Keys", keysOn ? padFrame (-14.0) : silentFrame()));
+            m.mix = mixOf (heard);
+            a.add (m);
+            if (sings)
+            {
+                double beat = 0.0;
+                for (int k = 0; k < 3; ++k) beat += energy (heard[static_cast<std::size_t> (k)].frame) * std::pow (10.0, heard[static_cast<std::size_t> (k)].faderDb / 10.0);
+                beat += energy (heard[5].frame);
+                truth.push_back (10.0 * std::log10 ((energy (heard[3].frame) + energy (heard[4].frame)) / beat));
+            }
+        }
+        std::nth_element (truth.begin(), truth.begin() + static_cast<long> (truth.size() / 2), truth.end());
+        return Run { a.evaluate ({}, { "Vox FX", "Keys" }), truth[truth.size() / 2] };
+    };
+    SECTION ("a vocal group at +8 and its effect return")
+    {
+        const auto x = run (8.0, -8.0, false);
+        REQUIRE_FALSE (x.r.routingFromSound);   // the case the sound alone doesn't settle
+        REQUIRE (x.r.hasVocalRatio);
+        CHECK (x.r.vocalFromRest);
+        CHECK (x.r.vocalRatio == Catch::Approx (x.truth).margin (2.0));
+        CHECK (find (x.r, "vocal-low") == nullptr);
+        // and the plan doesn't turn the music down
+        const auto p = makePlan (Tool::autoMix, x.r, channelsOf ({ sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance),
+                                                                   sample ("Hats", hatsFrame()), sample ("Lead Vox", vocalFrame (-16.0)) }));
+        const auto* kick = change (p, "Kick", "level");
+        CHECK ((kick == nullptr || kick->wanted - kick->from > -1.0));
+    }
+    SECTION ("the effect return alone")
+    {
+        const auto x = run (0.0, -3.0, false);
+        REQUIRE_FALSE (x.r.routingFromSound);
+        CHECK (x.r.vocalRatio == Catch::Approx (x.truth).margin (1.5));
+    }
+    SECTION ("both, and keys without a Link")
+    {
+        const auto x = run (8.0, -8.0, true);
+        REQUIRE_FALSE (x.r.routingFromSound);
+        CHECK (x.r.vocalRatio == Catch::Approx (x.truth).margin (1.5));
+    }
+    SECTION ("only keys without a Link: still the beat's")
+    {
+        const auto x = run (0.0, -99.0, true);
+        REQUIRE_FALSE (x.r.routingFromSound);
+        CHECK (x.r.vocalRatio == Catch::Approx (x.truth).margin (1.0));
+    }
+}
+
 TEST_CASE ("Plans: Balance lifts a buried vocal and makes room for it", "[plan]")
 {
     auto tracks = [] (int) { return std::vector<TrackSample> {

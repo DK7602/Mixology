@@ -1812,3 +1812,19 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       18287704086 green; CI green on 19df551 (Beta 57, run 52847654975, was cancelled while queued). Voxology (macOS) was
       cancelled in this run (no failed step; macOS parts were still queued / running when Windows finished).
       The user set Beat to "Leave out of Analyze Mix". Waiting on: Analyze Mix + one Auto Mix (screenshot) or a bounce.
+  - Round 19 (2026-12-31): video (Beta 58 era): Auto Mix "19 changes ... the percussion / bass / keys / synths -7.0 dB"
+    (-6 limited on every music fader, vocals +2.4): "The vocal sits low: -12.0 dB against the rest while it sings,
+    West Coast usually -2.0". The user applied it (music "barely heard"), undid it; the fresh list said -7.6. An
+    earlier Auto Mix ~5 min before was kept. Faders now: 808 -3.3, Bass +1.9, Bass Accent 0, Choir -2.9, Drums
+    Transition Groove Grabber +6.0, Keys GL +1.8, Keys Lead -0.8, Low Accents -7.2, Rhythm -0.8, Pad +2.2, Strings Acc
+    -1.4, Strings Lead +3.0; Option 2 +0.7, Option 2.1 -2.2, Vox Chorus Rap (D) -2.4, Vox Verse Rap +1.5.
+    Their audio in the video (Masterology measureStemLevels, protool/stems): after the undo vocals -4.7 dB against the
+    mix (~ -2.9 against the rest; V14 was -5.0): Mixology's -12 was ~9 dB wrong. Cause found in simulation: when
+    routing by ear fails (a Link-less effect return wobbling), sound that comes with the vocal (vocal group fader,
+    processing after the Link, reverb / delay returns) was all counted as beat (bE = max(Links, mix - vocals)): a
+    vocal 7 dB over the beat read 10 dB under. Mixology 0.55.0: beat gain from vocal-rest moments (sum mix / sum
+    instrument Links, >= 20 moments), the vocal's gain = slope of (mix - beatGain*b - adlibs) against the vocal's
+    Link energy over sung moments (ratio of sums when the vocal level barely varies), the intercept ("alongside")
+    stays with the beat; each moment's extra is shared in proportion. Old -9.7 vs true +7.2 -> +5.6; Link-less keys
+    still exact. Only when routing by ear didn't settle it; otherwise unchanged (292/292 ctest).
+    Told the user: not chasing its tail but mis-measuring; keep the undo; press nothing else until 0.55.

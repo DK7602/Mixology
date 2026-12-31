@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.54.2 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.55.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -333,7 +333,10 @@ What it looks at:
 
 - **Vocal level**: how loud the lead vocal sits against the rest of the mix while it sings, compared with your
   style (country, pop, R&B and folk sit the vocal more forward than rock). The rest of the mix is what Mixology
-  hears on the Stereo Out, so a beat without a Link still counts. Each lead vocal track is also measured on its own
+  hears on the Stereo Out, so a beat without a Link still counts. Since 0.55, sound on the Stereo Out that comes with
+  the vocal counts for the vocal, not the beat: a vocal group, processing after the vocal's Link, its reverb and delay
+  returns (Mixology checks what the Stereo Out holds while the vocal rests and while it sings). Before, that sound
+  counted as music, so the vocal read buried and Auto Mix turned the music down. Each lead vocal track is also measured on its own
   (while it sings), so you can set your ears for one track (see "One vocal track at a time" below).
 - **Kick and 808 / bass (punch)**, measured against released songs with separate kick and bass tracks (rap songs
   for Hip Hop, Trap, R&B, Afro and Latin; pop and electronic songs for Pop and Electronic). Mixology only names what is

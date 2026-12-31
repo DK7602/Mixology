@@ -237,6 +237,12 @@ namespace mixology::mix
         double vocalPathDb = 0.0;     // the vocals' change on the way (e.g. -3 for a mono vocal panned centre)
         double musicPathDb = 0.0;     // the instruments' change on the way (e.g. a group fader at -6)
         double routingFitDb = 0.0;    // how well that explains the Stereo Out (median error, dB)
+        /** When it doesn't (v0.55): the beat's path from the moments the vocals rest, and what the Stereo Out holds
+            beyond that while the vocal sings, counted for the vocal (its group, processing after its Link, its effect
+            returns). The vocal level against the beat uses both. */
+        bool vocalFromRest = false;
+        double vocalExtraDb = 0.0;
+        double beatExtraDb = 0.0;
         double mixWidth = 0.0;
         bool monoMix = false;              // left and right of the Stereo Out are the same: panning changes nothing
         ReferenceReport reference;
