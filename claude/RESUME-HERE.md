@@ -1893,3 +1893,7 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
       the master, hears it quiet and raises it: two controllers on one vocal level. Proposed: with Mixology right
       before Masterology (placement verdict + analysed hand-off), Masterology stops suggesting vocal stem moves and
       offers Stem EQ back to 0 instead; plus the two Mixology loops and the stale / ambiguous "try +6.0 dB" note.
+  - Round 26 (2026-12-31): "yes fix all of it": Mixology 0.58.0 (Balance's drums floor, step 1c; box cut cap 3 dB per
+    vocal from the History) + Masterology 0.49.0 (mixologySetsVocal: no vocal stem moves with Mixology right before,
+    Vocals offered back to 0; "down to / up to X (from Y)"; report stemAt, stale Stem EQ advice hidden). Claude Docs
+    copy updated (rev 194).

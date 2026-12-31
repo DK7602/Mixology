@@ -610,6 +610,51 @@ namespace mixology::mix
                 }
             }
 
+            // 1c. (v0.58) The drums on one track stay at least where released songs have them against the whole mix (the
+            //     "drums sit low" check's floor), or where they are if they're under it already (raising them is that
+            //     check's FIX IT). FIX IT raised the user's drums there (fader +6, Trim +5.5), then Balance moved the band
+            //     4.7 dB up against them, and the check asked again: a loop. Against the whole mix after step 1's moves.
+            if (r.kitMeasured && ! r.kitHashes.empty())
+                for (auto& [k, g] : groups)
+                {
+                    if (g.unheard || g.held) continue;
+                    std::vector<std::string> kitNames;
+                    double kitE = 0.0;
+                    for (const auto& m : g.members)
+                        if (m.track != nullptr && std::find (r.kitHashes.begin(), r.kitHashes.end(), m.track->hash) != r.kitHashes.end())
+                        {
+                            kitNames.push_back (m.name);
+                            kitE += m.e;
+                        }
+                    if (kitNames.empty() || kitE <= 0.0) continue;
+                    double mixNow = 0.0, others = 0.0;
+                    for (const auto& [k2, x] : groups)
+                    {
+                        mixNow += x.e;
+                        if (k2 != k) others += x.eAfter (x.move);
+                    }
+                    const double restOfGroup = g.e - kitE;
+                    const double kitNow = r.kitVsMixDb + (toDb (g.e) - toDb (heardE[k]));   // with the fader moves since Analyze Mix
+                    auto kitAfter = [&] (double by) {
+                        const double mixAfter = others + (kitE + restOfGroup) * toE (by);
+                        return kitNow + by - (toDb (mixAfter) - toDb (mixNow));
+                    };
+                    const double floorDb = std::min (kitNow, r.kitAimDb);
+                    if (kitAfter (g.move) >= floorDb - 0.25) continue;
+                    double by = g.move;
+                    for (int i = 0; i < 6; ++i) by += floorDb - kitAfter (by);
+                    by = std::ceil (by * 2.0) / 2.0;
+                    const bool wasCut = g.move < -0.05;
+                    plan.notes.push_back (joinNames (kitNames) + (kitNames.size() == 1 ? " sits" : " sit") + " where released " + r.style.name
+                                          + " songs have the drums against the whole mix (or under it): "
+                                          + (wasCut ? "Balance doesn't turn " + std::string (kitNames.size() == 1 ? "it" : "them") + " down as far as the band alone would ask"
+                                                    : "Balance moves " + std::string (kitNames.size() == 1 ? "it" : "them") + " with the band")
+                                          + ", so the beat keeps hitting (lower, the Mix Assistant would ask for the drums back up).");
+                    g.move = by;
+                    if (wasCut)
+                        for (auto& wy : g.why) wy += " (only part of the way: lower, the drums would sit under released songs')";
+                }
+
             // 2. The lead vocal against the rest of the mix (as measured while it sings), towards the style's level or
             //    the one you set, in one go (so opening the plan again after Apply finds nothing more to do).
             Group* vocal = groups.count (static_cast<int> (Role::vox)) ? &groups[static_cast<int> (Role::vox)] : nullptr;
@@ -2226,6 +2271,8 @@ namespace mixology::mix
 
         // ---- EQ page ----
 
+        constexpr double kMaxVoxBoxDb = 3.0;   // v0.58: Mixology's box cuts in Voxology, all together, on one vocal
+
         void eqRules (Rules& R, const TrackReport& t, const ChannelNow& ch)
         {
             const auto role = t.role;
@@ -2253,20 +2300,25 @@ namespace mixology::mix
                                 "Mixology: install the new Sonicology Beta, or take 1 - 2 dB out around " + hzText (boxHz) + " in Voxology's Tone EQ.");
                     else if (ch.voxology.boxCutSince)
                         R.note (quoted (t.name) + ": Voxology took some box out of it since Mixology listened: play the song so Mixology hears it, then look again.");
+                    else if (ch.voxology.boxCutDb > kMaxVoxBoxDb - 0.25)
+                        R.note (quoted (t.name) + ": Mixology has taken " + fmt1 (ch.voxology.boxCutDb) + " dB of box out of it in Voxology's Tone EQ already, as far as it "
+                                "goes on a vocal: what's left is the voice itself (or the instruments around it).");
                     else
                     {
+                        const double cut = std::min (boxDb, std::floor ((kMaxVoxBoxDb - ch.voxology.boxCutDb) * 2.0) / 2.0);
                         Change c;
                         c.hash = ch.hash;
                         c.name = t.name;
                         c.role = role;
                         c.kind = "voxbox";
                         c.from = 0.0;
-                        c.to = c.wanted = -boxDb;
+                        c.to = c.wanted = -cut;
                         c.hz = boxHz;
                         c.fromText = "Voxology Tone EQ";
-                        c.toText = signedDb (-boxDb) + " around " + hzText (boxHz);
-                        c.why = boxWhy + ": Voxology's Tone EQ takes a little out of it (its Mud or Nasal band)";
-                        c.did = "took " + fmt1 (boxDb) + " dB of box out in Voxology (" + hzText (boxHz) + ")";
+                        c.toText = signedDb (-cut) + " around " + hzText (boxHz);
+                        c.why = boxWhy + ": Voxology's Tone EQ takes a little out of it (its Mud or Nasal band"
+                                + (ch.voxology.boxCutDb > 0.25 ? "; " + fmt1 (ch.voxology.boxCutDb) + " dB already, " + fmt0 (kMaxVoxBoxDb) + " dB at most" : std::string()) + ")";
+                        c.did = "took " + fmt1 (cut) + " dB of box out in Voxology (" + hzText (boxHz) + ")";
                         c.heard = "boxy";
                         c.heardPhrase = "carried most of the mix's boxy 500 - 800 Hz";
                         c.byStyle = true;

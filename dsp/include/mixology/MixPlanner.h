@@ -102,6 +102,7 @@ namespace mixology::mix
             int clippedSpots = 0;
             std::uint32_t version = 0;   // v0.57: its version (major << 16 | minor << 8 | patch); 0.81 takes a box cut
             bool boxCutSince = false;    // Mixology asked it for a box cut since Analyze Mix listened
+            double boxCutDb = 0.0;       // v0.58: Mixology's box cuts on it so far, together (dB, >= 0; from the History)
         };
         Voxology voxology;
     };

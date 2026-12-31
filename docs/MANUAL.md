@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.57.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.58.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -362,7 +362,8 @@ What it looks at:
   the vocal. It names the instruments carrying the most of it (never the kick or the 808 / bass). When most of it is
   the vocal (since 0.57), it names the vocals carrying it too, and FIX IT trims them a little: in **Voxology's Tone EQ**
   where Voxology shapes the vocal (Voxology 0.81 or newer), else on Mixology's EQ page, 1 - 2 dB at most (a vocal's
-  body lives there). The low end is also judged in two halves, so one can't hide the other: **deep sub** (40-63 Hz, felt
+  body lives there). Mixology's Voxology cuts on one vocal add up to 3 dB at most (since 0.58, counted from the History,
+  so an Undo counts back): after that it says what's left is the voice itself. The low end is also judged in two halves, so one can't hide the other: **deep sub** (40-63 Hz, felt
   more than heard: phones and most speakers can't play it, but it still uses up loudness) and **punch** (80-125 Hz,
   the part of the kick and 808 that phones and car speakers play). Released songs differ a lot down there (the 808's
   note moves it), so Mixology only names a half that is clearly outside what songs in your style have: "Lots of deep
@@ -485,7 +486,10 @@ list: every change it wants to make, **now → new**, and why, in plain words. U
   it down so far that the low end gets thinner than in released songs of your genre (or at all, when it's already
   thinner), and never up so far that it gets boomy. If the 808 reads loud next to the drums while the low end is just
   right, the drums are what's quiet: Balance says so and leaves the 808 (since 0.49; before, it could cut every
-  808 / bass track by 6 dB and take the weight out of the beat). After **Apply** each change it made shows a green tick (done); play the song for about 20 seconds
+  808 / bass track by 6 dB and take the weight out of the beat). Drums on one track (a kit or loop, no kick, snare or
+  hats tracks of their own) keep at least the level against the whole mix that "The drums sit low" asks for: Balance
+  doesn't move the band up past them or pull them under it (since 0.58; before, FIX IT raised the drums and Balance
+  pulled them back down, again and again). After **Apply** each change it made shows a green tick (done); play the song for about 20 seconds
   so Mixology hears the new balance before you open Balance again. The 808 / bass against the kick is measured on released songs: in rap the 808 sits about 5.5 dB
   under the kick (Trap 4 dB, as its 808s sit more forward), in pop and electronic 2.5 dB (before version 0.46.0
   Balance put a hip hop 808 1 dB over the kick, which buried the kick's punch). Then the lead vocal against the rest of the mix, at most 4 dB per Apply, and ad-libs under the

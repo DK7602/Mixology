@@ -2967,6 +2967,13 @@ void BridgeHub::fillVoxology (mixology::mix::ChannelNow& c) const
     c.voxology.clippedSpots = static_cast<int> (v->clippedSpots);
     c.voxology.version = v->version;
     if (const auto it = voxBoxSentMs.find (c.hash); it != voxBoxSentMs.end()) c.voxology.boxCutSince = it->second > reportHeardFromMs;
+    // v0.58: Mixology's box cuts on this vocal so far, from the History (kept with the project; an Undo counts back).
+    double net = 0.0;
+    for (const auto& st : history.steps())
+        if (! st.undone)
+            for (const auto& h : st.changes)
+                if (h.what == HWhat::voxEq && h.hash == c.hash) net += h.after - h.before;
+    c.voxology.boxCutDb = std::max (0.0, -net);
 }
 
 std::map<std::uint32_t, std::string> BridgeHub::sharedNames() const

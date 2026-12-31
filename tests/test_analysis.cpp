@@ -1720,6 +1720,20 @@ TEST_CASE ("Analyze Mix: a boxy mix (500 - 800 Hz) is named, and FIX IT dips the
             REQUIRE_FALSE (p.notes.empty());
             CHECK (p.notes.front().find ("older than 0.81") != std::string::npos);
         }
+        SECTION ("3 dB at most from Mixology on one vocal, all cuts together (v0.58: three 2 dB cuts in 6 minutes)")
+        {
+            auto v = withVoxology (v081, false);
+            for (auto& c : v) if (c.name == "Lead Vox") c.voxology.boxCutDb = 2.0;
+            const auto p = makeFixPlan ("boxy", rv, v);
+            const auto* c = voxCut (p);
+            REQUIRE (c != nullptr);
+            CHECK (c->to == Catch::Approx (-1.0));   // only what's left of the 3 dB
+            for (auto& x : v) if (x.name == "Lead Vox") x.voxology.boxCutDb = 3.0;
+            const auto q = makeFixPlan ("boxy", rv, v);
+            CHECK (voxCut (q) == nullptr);
+            REQUIRE_FALSE (q.notes.empty());
+            CHECK (q.notes.front().find ("as far as it goes on a vocal") != std::string::npos);
+        }
         SECTION ("a cut asked for since Mixology listened: not again until it hears it")
         {
             const auto p = makeFixPlan ("boxy", rv, withVoxology (v081, true));
@@ -1884,6 +1898,56 @@ TEST_CASE ("Analyze Mix: the drums on one track, quiet in the mix: said, and rai
     INFO (what);
     CHECK (change (b, "Drums Transition Groove Grabber", "trim") != nullptr);
     CHECK_FALSE (noted (b, "raise it with Mixology Link's Trim instead"));
+}
+
+TEST_CASE ("Plans: Balance keeps drums on one track at the drums check's floor (no FIX IT / Balance loop)", "[plan][punch]")
+{
+    // v0.58, the user's History: FIX IT "the drums sit low" raised the drum tracks to +6 (and their Trim), then Balance
+    // pulled them 4.7 dB back down against the band, and the check asked for them again.
+    Style wc;
+    wc.key = "hiphop.westcoast";
+    wc.name = "Hip Hop - West Coast";
+    const auto kit = shaped ([] (int b) { return std::max ({ bump (b, 5, 2.0, -14.0), bump (b, 15, 2.0, -16.0), bump (b, 27, 2.5, -22.0) }); }, 14.0);
+    auto tracks = [&] (double kitFader, const std::map<std::string, double>& moves = {}) {
+        std::vector<TrackSample> v { sample ("Drums Verse Groove Grabber", kit, kitFader), sample ("808", bassFrame(), k808AtBalance),
+                                     sample ("Keys- Lead", padFrame (-34.0)), sample ("Pad", padFrame (-35.0)), sample ("Strings", padFrame (-35.0)),
+                                     sample ("Vox- Verse Rap", vocalFrame (-9.0)) };
+        for (auto& t : v)
+            if (const auto it = moves.find (t.name); it != moves.end()) t.faderDb += it->second;
+        return v;
+    };
+    auto run = [&] (const std::vector<TrackSample>& tr) {
+        Analysis a;
+        a.begin (wc);
+        for (int i = 0; i < 150; ++i) { Moment m; m.tracks = tr; m.mix = mixOf (m.tracks); a.add (m); }
+        return a.evaluate ({});
+    };
+    // Drums just over the floor against the whole mix, reading loud against a quiet band (Balance wants the band up).
+    for (double fader = -6.0; fader <= 6.0; fader += 0.5)
+    {
+        const auto r = run (tracks (fader));
+        REQUIRE (r.kitMeasured);
+        if (r.kitVsMixDb < r.kitAimDb + 0.5 || r.kitVsMixDb > r.kitAimDb + 2.0) continue;
+        const auto p = makePlan (Tool::balance, r, channelsOf (tracks (fader)));
+        std::map<std::string, double> moves;
+        std::string what;
+        for (const auto& c : p.changes)
+        {
+            if (c.kind == "level") moves[c.name] += c.to - c.from;
+            if (c.kind == "trim") moves[c.name] += c.to - c.from;
+            what += c.name + " " + c.kind + " " + std::to_string (c.to - c.from) + "\n";
+        }
+        for (const auto& n : p.notes) what += "NOTE " + n + "\n";
+        INFO (what);
+        REQUIRE (noted (p, "the beat keeps hitting"));   // without the floor the band would go up past the drums
+        // Applied and heard again: the drums are still at the floor, so "the drums sit low" doesn't ask them back up.
+        const auto after = run (tracks (fader, moves));
+        INFO ("fader " << fader << ": drums vs mix " << r.kitVsMixDb << " -> " << after.kitVsMixDb << " (floor " << r.kitAimDb << ")");
+        CHECK (after.kitVsMixDb >= r.kitAimDb - 0.5);
+        CHECK (find (after, "drums-low") == nullptr);
+        return;
+    }
+    FAIL ("no drum level just over the floor found");
 }
 
 TEST_CASE ("Plans: a vocal move that doesn't land stops the vocal moves (no more loop)", "[plan][vocal]")
