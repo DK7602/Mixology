@@ -1527,17 +1527,29 @@ namespace mixology::mix
                     if (r.mixBands[static_cast<std::size_t> (b)] - r.targetBands[static_cast<std::size_t> (b)]
                         > r.mixBands[static_cast<std::size_t> (r.boxyBand)] - r.targetBands[static_cast<std::size_t> (r.boxyBand)])
                         r.boxyBand = b;
-                std::vector<std::pair<double, const TrackReport*>> carry;
+                std::vector<std::pair<double, const TrackReport*>> carry, vocalsCarry;
                 double all = 0.0, voc = 0.0;
                 for (const auto& t : r.tracks)
                 {
                     if (! counts (t)) continue;
                     const double e = rangeE (t.bands, kBoxFrom, kBoxTo) * t.activity;
                     all += e;
-                    if (t.role == Role::vox || t.role == Role::adlibs) voc += e;
+                    if (t.role == Role::vox || t.role == Role::adlibs) { voc += e; vocalsCarry.push_back ({ e, &t }); }
                     else if (t.role != Role::kick && t.role != Role::bass && t.role != Role::fx) carry.push_back ({ e, &t });
                 }
                 r.boxyVocalShare = all > 0.0 ? voc / all : 0.0;
+                // v0.57: a boxy mix that is mostly the vocal: the vocals carrying the most of it (Voxology trims them).
+                std::vector<std::string> vocalNames;
+                if (r.boxyVocalShare >= 0.5)
+                {
+                    std::sort (vocalsCarry.begin(), vocalsCarry.end(), [] (auto& a, auto& b) { return a.first > b.first; });
+                    for (const auto& [e, t] : vocalsCarry)
+                    {
+                        if (r.boxyVocalHashes.size() >= 3 || e < 0.3 * vocalsCarry.front().first) break;
+                        r.boxyVocalHashes.push_back (t->hash);
+                        vocalNames.push_back (t->name);
+                    }
+                }
                 std::sort (carry.begin(), carry.end(), [] (auto& a, auto& b) { return a.first > b.first; });
                 const std::size_t slots = box >= 4.0 ? 5 : 3;
                 std::vector<std::string> names;
@@ -1548,12 +1560,16 @@ namespace mixology::mix
                     names.push_back (t->name);
                 }
                 const bool vocalMost = r.boxyVocalShare >= 0.5;
+                const std::string boxHz = std::string (r.boxyBand <= 14 ? "500" : r.boxyBand == 15 ? "630" : "800") + " Hz";
                 std::vector<std::string> steps;
-                if (! names.empty())
-                    steps.push_back ("Press FIX IT: a wide EQ dip around " + std::string (r.boxyBand <= 14 ? "500" : r.boxyBand == 15 ? "630" : "800") + " Hz on " + joinNames (names)
+                if (vocalMost && ! vocalNames.empty())
+                    steps.push_back ("Press FIX IT: Voxology's Tone EQ takes 1 - 2 dB out of " + joinNames (vocalNames) + " around " + boxHz
+                                     + " (its Mud or Nasal band; on a vocal without Voxology, Mixology's EQ does it)"
+                                     + (names.empty() ? std::string (".") : ", and a wide EQ dip there goes on " + joinNames (names) + "."));
+                else if (! names.empty())
+                    steps.push_back ("Press FIX IT: a wide EQ dip around " + boxHz + " on " + joinNames (names)
                                      + (names.size() == 1 ? " (the track carrying the most of it)." : " (the tracks carrying the most of it)."));
-                if (vocalMost)
-                    steps.push_back ("Most of it is the vocal: a wide dip of 1 - 2 dB around 500 - 600 Hz in Voxology's Tone EQ (or Mixology's EQ page if Voxology isn't on it).");
+                for (const auto& n : vocalNames) names.push_back (n);
                 steps.push_back ("Or dip them 2 - 3 dB around 500 - 700 Hz yourself (a wide EQ bell), then listen: the mix should open up, not thin out.");
                 out.push_back ({ "boxy", box > 4.5 ? "warn" : "info", "freq", "Boxy mids (500 - 800 Hz)",
                                  "The mix has " + fmt1 (box) + " dB more 500 - 800 Hz than " + style.name + " usually does. Too much there sounds boxy, "

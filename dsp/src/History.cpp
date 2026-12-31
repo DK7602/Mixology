@@ -209,7 +209,7 @@ namespace mixology::history
         bool readChange (pack::Reader& r, Change& c)
         {
             const auto what = r.u8();
-            if (what > static_cast<std::uint8_t> (What::duck)) return false;
+            if (what > static_cast<std::uint8_t> (What::voxEq)) return false;
             c.what = static_cast<What> (what);
             c.hash = r.u32();
             c.fullMix = r.flag();
@@ -415,6 +415,9 @@ namespace mixology::history
             case What::mute:  return t + (c.after > 0.5 ? " muted" : " unmuted");
             case What::solo:  return t + (c.after > 0.5 ? " soloed" : " solo off");
             case What::trim:  return t + " Trim " + number (c.before, 1, true) + kArrow + number (c.after, 1, true) + " dB";
+            case What::voxEq:
+                return t + (c.after < c.before ? " Voxology Tone EQ " + number (c.after - c.before, 1, true) + " dB around " + hz (c.index)
+                                               : " Voxology Tone EQ box cut taken back");
             case What::duck:
                 return t + (c.listAfter.empty() ? " Space no longer ducks"
                                                 : " Space ducks under " + plural (c.listAfter.size(), "track", "tracks"));
@@ -445,7 +448,7 @@ namespace mixology::history
         if (s.changes.empty()) return s.pending ? "Moving faders in Cubase..." : "Nothing changed";
         if (s.changes.size() == 1) return describe (s.changes.front());
 
-        std::size_t faders = 0, pans = 0, switches = 0, trims = 0, ducks = 0;
+        std::size_t faders = 0, pans = 0, switches = 0, trims = 0, ducks = 0, voxes = 0;
         std::set<std::pair<std::uint32_t, int>> procTracks, assistTracks;
         bool procMix = false;
         for (const auto& c : s.changes)
@@ -456,6 +459,7 @@ namespace mixology::history
                 case What::mute: case What::solo: ++switches; break;
                 case What::trim: ++trims; break;
                 case What::duck: ++ducks; break;
+                case What::voxEq: ++voxes; break;
                 case What::assist: assistTracks.insert ({ c.hash, c.slot }); break;
                 case What::proc:
                     if (c.fullMix) procMix = true;
@@ -463,7 +467,7 @@ namespace mixology::history
                     break;
             }
         // One track's processing only: what changed on it ("EQ 2 Gain, EQ 2 Freq" or "6 controls").
-        if (faders + pans + switches + trims + ducks + assistTracks.size() == 0 && procTracks.size() + (procMix ? 1 : 0) == 1)
+        if (faders + pans + switches + trims + ducks + voxes + assistTracks.size() == 0 && procTracks.size() + (procMix ? 1 : 0) == 1)
         {
             if (s.changes.size() <= 3)
             {
@@ -489,6 +493,7 @@ namespace mixology::history
         }
         if (! assistTracks.empty()) parts.push_back ("Assist EQ on " + plural (assistTracks.size(), "track", "tracks"));
         if (ducks > 0) parts.push_back ("ducking on " + plural (ducks, "track", "tracks"));
+        if (voxes > 0) parts.push_back ("Voxology's Tone EQ on " + plural (voxes, "vocal", "vocals"));
         std::string out;
         for (std::size_t i = 0; i < parts.size(); ++i)
             out += (i == 0 ? "" : i + 1 == parts.size() ? " and " : ", ") + parts[i];

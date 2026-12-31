@@ -1846,3 +1846,9 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     - Beta 60 (run 52914950253, Mixology 0.56.0 at 40013e0 + Masterology 0.48.0): Windows installer artifact
       18308989534 green; CI green on 40013e0. Masterology (macOS) still queued when Windows finished.
       Waiting on: the user's boxy point / FIX IT / Auto Mix result on Beta 60.
+  - Round 22 (2026-12-31): "Does Voxology have these checks?" Yes, on the vocal alone (Auto-Edit's Tone EQ against 143 pro
+    vocals: Mud 150-800 Hz up to -6, Nasal 500 Hz-2 kHz up to -5; Dynamic EQ boom / mud / honk / harsh; De-Esser), not
+    in the mix. "yes build the Voxology fix": Mixology 0.57.0 + Voxology 0.81.0. Boxy mix mostly the vocal ->
+    Change "voxbox" -> Rack coach request "boxcut:<hz>:<db>" (Voxology vox::boxCut: a band within half an octave goes
+    deeper, else a free band moves there, Nasal first from 630 Hz; Mud cap -6, Nasal -5; EQ off with settings: refused)
+    and "boxundo" (only if the band is still as the cut left it). Mixology History What::voxEq. Tests both repos.

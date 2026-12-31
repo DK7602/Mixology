@@ -100,6 +100,8 @@ namespace mixology::mix
             bool recordedHot = false, recordedClipped = false;
             double recordedPeakDb = -100.0;
             int clippedSpots = 0;
+            std::uint32_t version = 0;   // v0.57: its version (major << 16 | minor << 8 | patch); 0.81 takes a box cut
+            bool boxCutSince = false;    // Mixology asked it for a box cut since Analyze Mix listened
         };
         Voxology voxology;
     };

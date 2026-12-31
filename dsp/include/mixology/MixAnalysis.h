@@ -223,6 +223,7 @@ namespace mixology::mix
         int boxyBand = 15;
         std::vector<std::uint32_t> boxyHashes;
         double boxyVocalShare = 0.0;
+        std::vector<std::uint32_t> boxyVocalHashes;   // v0.57: the vocals carrying the most of it (Voxology trims them)
         std::vector<double> mixBands;     // average mix spectrum (dB), and the style's target, both
         std::vector<double> targetBands;  // normalised to the same overall level
         double mixLoudness = -120.0, mixPeak = -120.0, mixCorrelation = 1.0, mixBalance = 0.0;

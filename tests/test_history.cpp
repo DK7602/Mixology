@@ -170,6 +170,27 @@ TEST_CASE ("History: plain words for each change and step", "[history]")
     Step layer;
     layer.changes = { control (5, "Adlibs", proc::phaOn, 0, 1) };
     CHECK (summary (layer) == "'Adlibs' Phaser on");
+
+    // v0.57: a box cut in Voxology's Tone EQ, and its undo.
+    Change box;
+    box.what = What::voxEq;
+    box.hash = 6;
+    box.track = "Lead Vox";
+    box.index = 630;
+    box.before = 0.0;
+    box.after = -1.5;
+    CHECK (describe (box) == "'Lead Vox' Voxology Tone EQ \xe2\x88\x92" "1.5 dB around 630 Hz");
+    CHECK (describe (box.reversed()) == "'Lead Vox' Voxology Tone EQ box cut taken back");
+    Step fix;
+    fix.changes = { control (5, "Keys", proc::eq3Gain, 0, -2), box };
+    CHECK (summary (fix) == "processing on 1 track and Voxology's Tone EQ on 1 vocal");
+    History h;
+    h.record ("Fix it: Boxy mids", "", { box }, 10.0);
+    History back;
+    REQUIRE (back.load (h.save()));
+    REQUIRE (back.steps().size() == 1);
+    CHECK (back.steps()[0].changes.at (0).what == What::voxEq);
+    CHECK (back.steps()[0].changes.at (0).index == 630);
 }
 
 TEST_CASE ("History: saved with the project and back, the same steps, undone ones too", "[history]")

@@ -16,7 +16,8 @@
     Cubase bridge; processing, Assist EQ, Trim and ducking through the Links). */
 namespace mixology::history
 {
-    enum class What { fader, pan, mute, solo, trim, proc, assist, duck };
+    enum class What { fader, pan, mute, solo, trim, proc, assist, duck, voxEq };   // voxEq (v0.57): a box cut in Voxology's
+                                                                                   // Tone EQ (index: Hz; after < before: cut)
 
     /** The Assist EQ's values, in the registry's order. */
     enum AssistValue : int { assistLowCutHz, assistMudHz, assistMudDb, assistPocketHz, assistPocketDb, kAssistValues };

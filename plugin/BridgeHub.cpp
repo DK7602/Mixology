@@ -1694,6 +1694,7 @@ void BridgeHub::finishAnalysis()
     useSnapshot (snapshotNow());
     applyMusicBus (analysis, fadersAtAnalysis);
     report = analysis.evaluate (settingsForAnalysis(), unheard);
+    reportHeardFromMs = analyzeStartMs;
     if (levelCheck.active && analyzeStartMs > levelCheck.appliedMs && report.hasVocalRatio)
     {
         checkLevelLanded (report.vocalRatio);
@@ -1787,6 +1788,7 @@ void BridgeHub::autoTick (const mixology::AnalysisFrame& mixFrame, std::vector<m
         if (mix::adviceChanged (report, fresh))
         {
             report = std::move (fresh);
+            reportHeardFromMs = autoListenStartMs;
             analysis = a;   // role changes re-evaluate the moments behind the advice on screen
             useSnapshot (autoSnapshot);
             dropLiveHeardBy (own);
@@ -2963,6 +2965,8 @@ void BridgeHub::fillVoxology (mixology::mix::ChannelNow& c) const
     c.voxology.recordedClipped = (v->flags & suite::VocalInfo::recordedClipped) != 0;
     c.voxology.recordedPeakDb = v->recordedPeakDb;
     c.voxology.clippedSpots = static_cast<int> (v->clippedSpots);
+    c.voxology.version = v->version;
+    if (const auto it = voxBoxSentMs.find (c.hash); it != voxBoxSentMs.end()) c.voxology.boxCutSince = it->second > reportHeardFromMs;
 }
 
 std::map<std::uint32_t, std::string> BridgeHub::sharedNames() const
@@ -3101,6 +3105,13 @@ juce::var BridgeHub::applyState() const
     o->setProperty ("message", juce::String::fromUTF8 (pr.message.c_str()));
     juce::Array<juce::var> notes;
     for (const auto& n : pr.notes) notes.add (juce::String::fromUTF8 (n.c_str()));
+    // v0.57: a Voxology that couldn't make the box cut says why (both bands busy, already at its limit...).
+    for (const auto& v : lastApply.voxBoxes)
+    {
+        const auto a = rack::Link::process().answer (v.slot, v.generation, v.ticket);
+        if (a.outcome == rack::Outcome::refused && ! a.why.empty())
+            notes.add (juce::String::fromUTF8 (("Voxology on '" + v.name + "': " + a.why).c_str()));
+    }
     o->setProperty ("notes", notes);
     o->setProperty ("serial", static_cast<juce::int64> (pr.serial));
     o->setProperty ("canUndo", lastApply.valid && ! lastApply.waitingForBridge);
@@ -3124,7 +3135,8 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
     std::map<std::uint32_t, mixology::AssistSettings> eq;
     std::vector<const mixology::mix::Change*> procs;
     std::vector<std::pair<const mixology::link::LinkInfo*, const mixology::mix::Change*>> trims;
-    std::vector<std::string> noLink;
+    std::vector<const mixology::mix::Change*> voxBoxes;
+    std::vector<std::string> noLink, noVox;
     static const juce::Array<juce::var> none;
     for (const auto& v : list != nullptr ? *list : none)
     {
@@ -3148,6 +3160,11 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
                 st.setPan = true;
                 st.pan = std::clamp ((c.to + 100.0) / 200.0, 0.0, 1.0);
             }
+            continue;
+        }
+        if (c.kind == "voxbox")   // v0.57: a box cut in the Voxology on that vocal (its Tone EQ)
+        {
+            voxBoxes.push_back (&c);
             continue;
         }
         if (c.kind == "trim")   // v0.50: the rest of a raise whose fader is at the top, on its Link's Trim
@@ -3178,7 +3195,7 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
         if (mixProc.set) procs.push_back (&*currentPlan.headroomChange);
         else noLink.push_back ("Full Mix");
     }
-    if (steps.empty() && eq.empty() && procs.empty() && trims.empty())
+    if (steps.empty() && eq.empty() && procs.empty() && trims.empty() && voxBoxes.empty())
         return { false, noLink.empty() ? std::string ("Tick at least one change.") : "Mixology Link isn't reachable on those tracks any more." };
     if (! steps.empty() && bridge.link() != mixology::BridgeSession::Link::connected)
         return { false, "{daw:noFaderLink}" };
@@ -3263,6 +3280,41 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
         next.trims.push_back ({ l->slot, l->generation, static_cast<float> (l->trimDb) });
         registry.requestTrim (l->slot, l->generation, static_cast<float> (c->to));
     }
+    // v0.57: box cuts in Voxology's Tone EQ, through the Rack link (Voxology 0.81 picks its Mud or Nasal band).
+    int voxSent = 0;
+    if (! voxBoxes.empty())
+    {
+        auto& rl = rack::Link::process();
+        const auto ms = suite::nowMs();
+        const auto units = rl.units (ms);
+        for (const auto* c : voxBoxes)
+        {
+            const rack::Unit* u = nullptr;
+            for (const auto& x : units)
+                if (x.product == rack::Product::voxology && x.role != rack::Role::beat && x.hash == c->hash && x.slot >= 0) u = &x;
+            if (u == nullptr || u->version < suite::packVersion (0, 81, 0)) { noVox.push_back (c->name); continue; }
+            const int hz = static_cast<int> (std::lround (c->hz));
+            const double cut = std::round (-c->to * 2.0) / 2.0;
+            rack::Request q;
+            q.change = rack::Change::coach;
+            q.module = "vox.eq";
+            q.control = "boxcut:" + std::to_string (hz) + ":" + juce::String (cut, 1).toStdString();
+            std::string why;
+            const auto ticket = rl.request (u->slot, u->generation, q, ms, why);
+            if (ticket == 0) { noVox.push_back (c->name); continue; }
+            next.voxBoxes.push_back ({ u->slot, u->generation, ticket, c->name, c->hash, hz, cut });
+            voxBoxSentMs[c->hash] = juce::Time::currentTimeMillis();
+            HChange hc;
+            hc.what = HWhat::voxEq;
+            hc.hash = c->hash;
+            hc.track = c->name;
+            hc.index = hz;
+            hc.before = 0.0;
+            hc.after = -cut;
+            hist.push_back (std::move (hc));
+            ++voxSent;
+        }
+    }
     if (const auto id = history.record (currentPlan.title, "", std::move (hist), wallClock(), ! steps.empty()); id != 0 && ! steps.empty())
         pendingPlans.push_back ({ next.bridgeSerial, id, steps });
     lastApply = std::move (next);
@@ -3278,6 +3330,7 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
     if (! eq.empty()) parts.push_back ("Assist EQ on " + std::to_string (eq.size()) + " track" + (eq.size() == 1 ? "" : "s"));
     if (! procTracks.empty()) parts.push_back ("processing on " + std::to_string (procTracks.size()) + (procTracks.size() == 1 ? " track" : " tracks"));
     if (! trims.empty()) parts.push_back ("Mixology Link's Trim on " + std::to_string (trims.size()) + (trims.size() == 1 ? " track" : " tracks"));
+    if (voxSent > 0) parts.push_back ("Voxology's Tone EQ on " + std::to_string (voxSent) + (voxSent == 1 ? " vocal" : " vocals"));
     if (headroom && mixProc.set)
         parts.push_back ("the whole mix " + juce::String (currentPlan.headroomDb, 1).toStdString() + " dB on the Full Mix's Final Output "
                          "(run Auto-Master in Masterology afterwards)");
@@ -3285,6 +3338,12 @@ mixology::BridgeSession::Result BridgeHub::applyCurrentPlan (const juce::var& pi
     for (const auto& p : parts) joined += (joined.empty() ? "" : ", ") + p;
     info = currentPlan.title + ": " + joined + ".";
     if (! noLink.empty()) info += " (" + std::to_string (noLink.size()) + " skipped: no Mixology Link.)";
+    if (! noVox.empty())
+    {
+        std::string names;
+        for (const auto& n : noVox) names += (names.empty() ? "'" : ", '") + n + "'";
+        info += " Skipped " + names + ": no Voxology 0.81 or newer answering there (play the song once so it runs, or install the new Sonicology Beta).";
+    }
     return { true, {} };
 }
 
@@ -3358,6 +3417,30 @@ mixology::BridgeSession::Result BridgeHub::undoLastApply (std::string& info)
             hist.push_back (std::move (tc));
         }
         registry.requestTrim (t.slot, t.generation, t.before);
+    }
+    // v0.57: Voxology puts its band back (if it is still where the cut left it).
+    if (! lastApply.voxBoxes.empty())
+    {
+        auto& rl = rack::Link::process();
+        const auto ms = suite::nowMs();
+        for (const auto& v : lastApply.voxBoxes)
+        {
+            rack::Request q;
+            q.change = rack::Change::coach;
+            q.module = "vox.eq";
+            q.control = "boxundo";
+            std::string why;
+            rl.request (v.slot, v.generation, q, ms, why);
+            voxBoxSentMs.erase (v.hash);
+            HChange hc;
+            hc.what = HWhat::voxEq;
+            hc.hash = v.hash;
+            hc.track = v.name;
+            hc.index = v.hz;
+            hc.before = -v.cutDb;
+            hc.after = 0.0;
+            hist.push_back (std::move (hc));
+        }
     }
     const bool viaBridge = ! lastApply.bridgeUndo.empty();
     if (const auto id = history.record ("Undo " + lastApply.title, "", std::move (hist), wallClock(), viaBridge); id != 0 && viaBridge)
@@ -3543,6 +3626,30 @@ mixology::BridgeSession::Result BridgeHub::playHistory (const std::vector<mixolo
                 }
                 else missing.insert (c.track);
                 break;
+            case HWhat::voxEq:
+            {
+                // v0.57: a box cut in Voxology's Tone EQ again (redo), or taken back (undo).
+                auto& rl = rack::Link::process();
+                const auto ms = suite::nowMs();
+                const rack::Unit* u = nullptr;
+                const auto units = rl.units (ms);
+                for (const auto& x : units)
+                    if (x.product == rack::Product::voxology && x.role != rack::Role::beat && x.hash == c.hash && x.slot >= 0
+                        && x.version >= suite::packVersion (0, 81, 0)) u = &x;
+                if (u == nullptr) { missing.insert (c.track); break; }
+                rack::Request q;
+                q.change = rack::Change::coach;
+                q.module = "vox.eq";
+                q.control = c.after < c.before ? "boxcut:" + std::to_string (c.index) + ":" + juce::String (c.before - c.after, 1).toStdString() : std::string ("boxundo");
+                std::string why;
+                if (rl.request (u->slot, u->generation, q, ms, why) != 0)
+                {
+                    if (c.after < c.before) voxBoxSentMs[c.hash] = juce::Time::currentTimeMillis();
+                    else voxBoxSentMs.erase (c.hash);
+                    ++onLinks;
+                }
+                break;
+            }
             case HWhat::duck:
                 if (const auto* l = linkOf (links, c))
                 {

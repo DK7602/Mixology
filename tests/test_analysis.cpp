@@ -1675,12 +1675,58 @@ TEST_CASE ("Analyze Mix: a boxy mix (500 - 800 Hz) is named, and FIX IT dips the
         REQUIRE (sv != nullptr);
         CHECK (rv.boxyVocalShare >= 0.5);
         CHECK (sv->text.find ("Most of it is the vocal") != std::string::npos);
+        REQUIRE (rv.boxyVocalHashes.size() == 1);
+        CHECK (sv->steps.front().find ("Voxology's Tone EQ takes") != std::string::npos);
         auto vc = channelsOf (vt (0));
         for (auto& c : vc) { c.hasProc = true; c.proc = mixology::proc::defaults(); c.channels = 2; }
-        const auto p = makeFixPlan ("boxy", rv, vc);
-        CHECK (boxDip (p, "Lead Vox") == nullptr);
-        REQUIRE_FALSE (p.notes.empty());
-        CHECK (p.notes.front().find ("Voxology's Tone EQ") != std::string::npos);
+        auto voxCut = [] (const Plan& p) -> const mixology::mix::Change* {
+            for (const auto& c : p.changes) if (c.kind == "voxbox") return &c;
+            return nullptr;
+        };
+        auto withVoxology = [&] (std::uint32_t version, bool sentSince) {
+            auto v = vc;
+            for (auto& c : v)
+                if (c.name == "Lead Vox") { c.voxology.on = true; c.voxology.eq = true; c.voxology.version = version; c.voxology.boxCutSince = sentSince; }
+            return v;
+        };
+        constexpr std::uint32_t v081 = (0u << 16) | (81u << 8), v080 = (0u << 16) | (80u << 8);
+        SECTION ("no Voxology on it: a gentle dip on Mixology's EQ (the voice keeps its body)")
+        {
+            const auto p = makeFixPlan ("boxy", rv, vc);
+            const auto* d = boxDip (p, "Lead Vox");
+            REQUIRE (d != nullptr);
+            CHECK (d->to <= -1.0);
+            CHECK (d->to >= -2.0);
+            CHECK (voxCut (p) == nullptr);
+        }
+        SECTION ("Voxology 0.81 shapes it: Voxology's Tone EQ takes it out (Mixology's EQ stays off the vocal)")
+        {
+            const auto p = makeFixPlan ("boxy", rv, withVoxology (v081, false));
+            const auto* c = voxCut (p);
+            REQUIRE (c != nullptr);
+            CHECK (c->name == "Lead Vox");
+            CHECK (c->hz >= 500.0);
+            CHECK (c->hz <= 800.0);
+            CHECK (c->to <= -1.0);
+            CHECK (c->to >= -2.0);
+            CHECK (c->toText.find ("around") != std::string::npos);
+            CHECK (boxDip (p, "Lead Vox") == nullptr);
+            CHECK (voxCut (makePlan (Tool::autoMix, rv, withVoxology (v081, false))) != nullptr);   // Auto Mix lists it too
+        }
+        SECTION ("an older Voxology: said, nothing sent")
+        {
+            const auto p = makeFixPlan ("boxy", rv, withVoxology (v080, false));
+            CHECK (voxCut (p) == nullptr);
+            REQUIRE_FALSE (p.notes.empty());
+            CHECK (p.notes.front().find ("older than 0.81") != std::string::npos);
+        }
+        SECTION ("a cut asked for since Mixology listened: not again until it hears it")
+        {
+            const auto p = makeFixPlan ("boxy", rv, withVoxology (v081, true));
+            CHECK (voxCut (p) == nullptr);
+            REQUIRE_FALSE (p.notes.empty());
+            CHECK (p.notes.front().find ("since Mixology listened") != std::string::npos);
+        }
     }
 }
 

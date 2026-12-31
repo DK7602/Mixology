@@ -450,6 +450,9 @@ private:
         std::vector<ProcUndo> procs;
         struct TrimUndo { int slot = -1; std::uint32_t generation = 0; float before = 0.0f; };
         std::vector<TrimUndo> trims;   // v0.50: a Link's Trim a plan raised (its fader was at the top)
+        // v0.57: box cuts Mixology asked a Voxology for (its Rack unit, the request's ticket: a refusal is shown)
+        struct VoxBox { int slot = -1; std::uint32_t generation = 0; std::uint64_t ticket = 0; std::string name; std::uint32_t hash = 0; int hz = 630; double cutDb = 0.0; };
+        std::vector<VoxBox> voxBoxes;
     };
     LastApply lastApply;
 
@@ -509,6 +512,8 @@ private:
     struct LevelCheck { bool active = false; double before = 0.0, expected = 0.0; juce::int64 appliedMs = 0; };
     LevelCheck levelCheck;   // the last applied plan's vocal move, waiting for a fresh measurement
     juce::int64 autoListenStartMs = 0, analyzeStartMs = 0;
+    juce::int64 reportHeardFromMs = 0;                  // v0.57: when the listen behind the advice on screen started
+    std::map<std::uint32_t, juce::int64> voxBoxSentMs;  // v0.57: a box cut asked of the Voxology on that vocal, when
     void checkLevelLanded (double measuredRatio);
     juce::String prefsCache, prefsPending;
     bool hasPendingPrefs = false;

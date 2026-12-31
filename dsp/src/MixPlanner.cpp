@@ -2235,10 +2235,59 @@ namespace mixology::mix
                 return;
             }
             const bool vocal = role == Role::vox || role == Role::adlibs;
+            // v0.57: a boxy mix that is mostly the vocal: a little 500 - 800 Hz out of the vocals carrying it, in
+            // Voxology's Tone EQ where it shapes the vocal (it picks its Mud or Nasal band), else on Mixology's EQ.
+            const bool boxVocal = vocal && R.r.boxyDb > 2.5 && R.r.boxyVocalShare >= 0.5
+                                  && std::find (R.r.boxyVocalHashes.begin(), R.r.boxyVocalHashes.end(), t.hash) != R.r.boxyVocalHashes.end();
+            const double boxHz = R.r.boxyBand <= 14 ? 500.0 : R.r.boxyBand == 15 ? 630.0 : 800.0;
+            const double boxDb = std::clamp (roundHalf (R.r.boxyDb * 0.5), 1.0, 2.0);
+            const std::string boxWhy = "the mix has " + fmt1 (R.r.boxyDb) + " dB more 500 - 800 Hz than " + R.r.style.name
+                                       + " usually does (boxy), and most of it is the vocal";
             if (vocal && ch.voxology.on && ch.voxology.eq)
             {
+                if (boxVocal)
+                {
+                    constexpr std::uint32_t kBoxCutVersion = (0u << 16) | (81u << 8);
+                    if (ch.voxology.version < kBoxCutVersion)
+                        R.note (quoted (t.name) + ": the mix is boxy and most of it is this vocal, but its Voxology is older than 0.81 and can't take a cut from "
+                                "Mixology: install the new Sonicology Beta, or take 1 - 2 dB out around " + hzText (boxHz) + " in Voxology's Tone EQ.");
+                    else if (ch.voxology.boxCutSince)
+                        R.note (quoted (t.name) + ": Voxology took some box out of it since Mixology listened: play the song so Mixology hears it, then look again.");
+                    else
+                    {
+                        Change c;
+                        c.hash = ch.hash;
+                        c.name = t.name;
+                        c.role = role;
+                        c.kind = "voxbox";
+                        c.from = 0.0;
+                        c.to = c.wanted = -boxDb;
+                        c.hz = boxHz;
+                        c.fromText = "Voxology Tone EQ";
+                        c.toText = signedDb (-boxDb) + " around " + hzText (boxHz);
+                        c.why = boxWhy + ": Voxology's Tone EQ takes a little out of it (its Mud or Nasal band)";
+                        c.did = "took " + fmt1 (boxDb) + " dB of box out in Voxology (" + hzText (boxHz) + ")";
+                        c.heard = "boxy";
+                        c.heardPhrase = "carried most of the mix's boxy 500 - 800 Hz";
+                        c.byStyle = true;
+                        R.push (std::move (c));
+                    }
+                }
                 R.note (quoted (t.name) + ": Voxology's Tone EQ shapes this vocal, so Mixology leaves its EQ to Voxology (make tone changes there).");
                 return;
+            }
+            if (boxVocal && t.bands.size() == static_cast<std::size_t> (kBands))
+            {
+                // No Voxology EQ on it: Mixology's EQ page, gently (a vocal's body lives there).
+                Fix f;
+                f.job = boxHz < 650.0 ? Job::mud : Job::mid; f.from = 14; f.to = 16; f.band = 2; f.type = 0; f.hz = boxHz; f.q = 1.0;
+                f.gain = -boxDb;
+                f.why = boxWhy + ": a gentle, wide dip there opens the mix up and keeps the voice's body";
+                f.didEq = "took some box out of the vocal at " + hzText (boxHz) + " ({db})";
+                f.heard = "boxy";
+                f.heardPhrase = "carried most of the mix's boxy 500 - 800 Hz";
+                f.byStyle = true;
+                eqFix (R, t, ch, f);
             }
             const auto& s = R.r.style;
             const double all = rangeE (t.bands, 0, kBands - 1);
@@ -3355,10 +3404,12 @@ namespace mixology::mix
         {
             // v0.56: the EQ page's wide dips on the tracks carrying the box, as Polish makes them (and a boxy kick's or
             // snare's own dip, if it has one).
-            only (Tool::polish, [] (const Change& c) { return c.kind == "eq" && c.heard == "boxy"; });
-            if (r.boxyVocalShare >= 0.5)
-                plan.notes.insert (plan.notes.begin(), "Most of the 500 - 800 Hz is the vocal: Mixology leaves a vocal's body alone. If it sounds boxy, a wide dip of "
-                                                       "1 - 2 dB around 500 - 600 Hz in Voxology's Tone EQ opens it up.");
+            only (Tool::polish, [] (const Change& c) { return (c.kind == "eq" && c.heard == "boxy") || c.kind == "voxbox"; });
+            // Only the notes about this point (Polish says a lot more).
+            std::vector<std::string> keep;
+            for (const auto& n : plan.notes)
+                if (n.find ("box") != std::string::npos) keep.push_back (n);
+            plan.notes = keep;
         }
         else if (id == "highpass") only (Tool::cleanUp, [] (const Change& c) { return c.kind == "lowcut"; });
         else if (id == "low-wide")
