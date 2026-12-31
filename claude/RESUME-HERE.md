@@ -1852,3 +1852,6 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     Change "voxbox" -> Rack coach request "boxcut:<hz>:<db>" (Voxology vox::boxCut: a band within half an octave goes
     deeper, else a free band moves there, Nasal first from 630 Hz; Mud cap -6, Nasal -5; EQ off with settings: refused)
     and "boxundo" (only if the band is still as the cut left it). Mixology History What::voxEq. Tests both repos.
+    - Beta 61 (run 52979745783, Mixology 0.57.0 at 248b20d + Voxology 0.81.0 at 02d93ac + Masterology 0.48.0): all jobs
+      green, macOS too. Windows installer 18337375815, macOS installer 18338720529. CI green on both repos.
+      Waiting on: the user's boxy point / FIX IT result on Beta 61.
