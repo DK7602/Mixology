@@ -1808,3 +1808,7 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     off, "Leave out of Analyze Mix" on, Beat unmuted (Voxology hears it), then Analyze Mix + Auto Mix. Mixology 0.54.2:
     unheardNow skips Voxology BEAT-mode channels (their key feed), so they are never counted / moved / offered as the
     music group without a Link (voxRole still gives a Linked one Role::beat).
+    - Beta 58 (run 52851633054, Mixology 0.54.2 at 19df551 + Masterology 0.48.0): Windows installer artifact
+      18287704086 green; CI green on 19df551 (Beta 57, run 52847654975, was cancelled while queued). Voxology (macOS) was
+      cancelled in this run (no failed step; macOS parts were still queued / running when Windows finished).
+      The user set Beat to "Leave out of Analyze Mix". Waiting on: Analyze Mix + one Auto Mix (screenshot) or a bounce.
