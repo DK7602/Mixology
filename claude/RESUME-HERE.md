@@ -1831,3 +1831,10 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     - Beta 59 (run 52879987928, Mixology 0.55.0 at e58e15f + Masterology 0.48.0): Windows installer artifact
       18294488846 green; CI green on e58e15f. macOS parts of Mixology / Masterology still queued when Windows finished.
       Waiting on: the user's Analyze Mix + Auto Mix screenshot on Beta 59 (expect small vocal moves only).
+  - Round 20 (2026-12-31): bounce from Beta 59 edits (Don_2026_REMASTER.mp3, 320k, scratch b59/): -11.0 LUFS, peak -0.7.
+    Stems vs mix (protool/stems; V14 / prev newest / B59): vocals -5.0 / -4.45 / -3.75, drums -11.7 / -11.0 / -10.2,
+    bass -2.9 / -3.1 / -4.35, other -9.8 / -11.2 / -9.4. Vs West Coast (V14 / B59): deep sub +0.5 / -2.1, punch
+    80-125 -1.3 / -2.3, low mids +3.0 / +2.2, mids 500-800 +3.0 / +2.9, presence -1.2 / -0.3, air -2.0 / -0.9.
+    Punch: PLR 8.9 / 10.2, lowCrest 8.0 / 8.6, subVsBass 2.5 / 0.8 (808 Harmonics). Told the user: clearer, punchier,
+    music back, drums best yet; vocal the most forward (about pro level, ~1 dB over V14); deep sub 2 dB under pro;
+    500-800 Hz +3 in every version (boxy) not yet caught by anything.
