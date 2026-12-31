@@ -1855,3 +1855,12 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     - Beta 61 (run 52979745783, Mixology 0.57.0 at 248b20d + Voxology 0.81.0 at 02d93ac + Masterology 0.48.0): all jobs
       green, macOS too. Windows installer 18337375815, macOS installer 18338720529. CI green on both repos.
       Waiting on: the user's boxy point / FIX IT result on Beta 61.
+  - Round 23 (2026-12-31): bounce on Beta 61 from V14, Auto Mix + Auto-Master (Don_2026_REMASTER_V.2.mp3, scratch b61/):
+    -9.6 LUFS, LRA 3.5, peak -0.6. Stems vs mix (V14 / B59 / B61): vocals -5.0 / -3.75 / -6.9, drums -11.7 / -10.2 /
+    -10.2, bass -2.9 / -4.35 / -2.25, other -9.8 / -9.4 / -9.8. Vs West Coast (V14 / B59 / B61): deep sub +0.5 / -2.1 /
+    +1.5, punch -1.3 / -2.3 / -0.3, low mids +3.0 / +2.2 / +1.8, boxy 500-800 +3.0 / +2.9 / +1.0, body 1-2k -0.5 / 0.0 /
+    -1.1, presence -1.2 / -0.3 / 0.0, air -2.0 / -0.9 / -1.6. PLR 8.9 / 10.2 / 8.9. Tone the best yet (boxy fixed), but
+    the vocal is the most tucked (~ -5.9 against the rest, West Coast -2.0): Auto Mix may now read the vocal HIGH
+    (v0.55's slope: if the beat's path from vocal-rest moments is off and the beat swells with the vocal in hooks, the
+    leftover grows with the vocal). Idea if confirmed: regress the leftover on the vocal AND the instruments' Links.
+    Asked the user for the vocal card / Auto Mix screenshot from this session.
