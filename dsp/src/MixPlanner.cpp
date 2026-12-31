@@ -2342,6 +2342,26 @@ namespace mixology::mix
                 }
             }
 
+            // 3b. v0.56: a boxy mix (500 - 800 Hz over the style's): the tracks carrying the most of it (Analyze Mix
+            //     picked them: no kick, 808 / bass, effect return or vocal) get a wide dip where the mix is worst, the
+            //     biggest carrier the deepest.
+            if (R.r.boxyDb > 2.5)
+                if (const auto it = std::find (R.r.boxyHashes.begin(), R.r.boxyHashes.end(), t.hash); it != R.r.boxyHashes.end())
+                {
+                    const auto rank = it - R.r.boxyHashes.begin();
+                    const double hz = R.r.boxyBand <= 14 ? 500.0 : R.r.boxyBand == 15 ? 630.0 : 800.0;
+                    Fix f;
+                    f.job = hz < 650.0 ? Job::mud : Job::mid; f.from = 14; f.to = 16; f.band = 2; f.type = 0; f.hz = hz; f.q = 1.0;
+                    f.gain = -std::clamp (roundHalf (R.r.boxyDb * 0.7 * (rank == 0 ? 1.0 : rank == 1 ? 0.8 : 0.6)), 1.5, 3.0);
+                    f.why = "the mix has " + fmt1 (R.r.boxyDb) + " dB more 500 - 800 Hz than " + s.name + " usually does (boxy), and this is one of the tracks "
+                            "carrying the most of it: a wide dip there opens the mix up";
+                    f.didEq = "took some box out of the mix at " + hzText (hz) + " ({db})";
+                    f.heard = "boxy";
+                    f.heardPhrase = "carried the mix's boxy 500 - 800 Hz";
+                    f.byStyle = true;
+                    eqFix (R, t, ch, f);
+                }
+
             // 4. Harshness: a vocal whose presence stands far over its body; a sharp peak at 2.5 - 10 kHz on an instrument.
             if (role == Role::vox)
             {
@@ -3285,7 +3305,7 @@ namespace mixology::mix
     {
         static const std::set<std::string> ids { "phase", "punch-light", "punch-heavy", "sub-heavy", "bass-deep", "kick-soft", "kick-bass", "kick-low",
                                                  "kick-quiet", "bass-loud", "bass-quiet", "drums-low", "vocal-unsure", "dull", "bright", "bass-light", "bass-heavy", "harsh", "mud",
-                                                 "highpass", "low-wide" };
+                                                 "highpass", "low-wide", "boxy" };
         return ids.count (id) != 0;
     }
 
@@ -3331,6 +3351,15 @@ namespace mixology::mix
             plan.notes = p.notes;
         };
         if (id == "mud") only (Tool::cleanUp, [] (const Change& c) { return c.kind == "mud"; });
+        else if (id == "boxy")
+        {
+            // v0.56: the EQ page's wide dips on the tracks carrying the box, as Polish makes them (and a boxy kick's or
+            // snare's own dip, if it has one).
+            only (Tool::polish, [] (const Change& c) { return c.kind == "eq" && c.heard == "boxy"; });
+            if (r.boxyVocalShare >= 0.5)
+                plan.notes.insert (plan.notes.begin(), "Most of the 500 - 800 Hz is the vocal: Mixology leaves a vocal's body alone. If it sounds boxy, a wide dip of "
+                                                       "1 - 2 dB around 500 - 600 Hz in Voxology's Tone EQ opens it up.");
+        }
         else if (id == "highpass") only (Tool::cleanUp, [] (const Change& c) { return c.kind == "lowcut"; });
         else if (id == "low-wide")
             only (Tool::polish, [] (const Change& c) { return std::any_of (c.proc.begin(), c.proc.end(), [] (const auto& x) { return x.first == proc::stLow; }); });

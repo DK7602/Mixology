@@ -1594,6 +1594,96 @@ TEST_CASE ("Plans: a full drum kit on one track weighs like the drums", "[plan]"
     CHECK ((d == nullptr || std::abs (d->wanted - d->from) < 4.0));   // not pushed down like a shaker
 }
 
+TEST_CASE ("Analyze Mix: a boxy mix (500 - 800 Hz) is named, and FIX IT dips the instruments carrying it", "[analysis][plan][fixit]")
+{
+    // Every bounce of the user's song had 500 - 800 Hz about 3 dB over West Coast's and nothing named it (v0.56).
+    using mixology::mix::makeFixPlan;
+    using mixology::mix::hasFix;
+    const auto boxyKeys = shaped ([] (int b) { return bump (b, 15, 1.5, -12.0); }, 5.0, 0.3);
+    const auto boxyStrings = shaped ([] (int b) { return bump (b, 15, 1.8, -15.0); }, 5.0, 0.4);
+    auto tracks = [&] (int) { return std::vector<TrackSample> { sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Hats", hatsFrame()),
+                                                                 sample ("Keys", boxyKeys), sample ("Strings", boxyStrings), sample ("Lead Vox", vocalFrame()) }; };
+    const auto r = listen (tracks).evaluate ({});
+    const auto* s = find (r, "boxy");
+    REQUIRE (s != nullptr);
+    CHECK (r.boxyDb > 2.5);
+    CHECK (mentions (s, "Keys"));
+    CHECK (mentions (s, "Strings"));
+    CHECK_FALSE (mentions (s, "Lead Vox"));   // a vocal's body lives there
+    CHECK_FALSE (mentions (s, "Kick"));
+    CHECK_FALSE (mentions (s, "808"));
+    CHECK (s->steps.front().find ("Press FIX IT") != std::string::npos);
+    CHECK (hasFix ("boxy"));
+
+    auto chans = channelsOf (tracks (0));
+    for (auto& c : chans) { c.hasProc = true; c.proc = mixology::proc::defaults(); c.channels = 2; }
+    auto boxDip = [] (const Plan& p, const std::string& name) -> const mixology::mix::Change* {
+        for (const auto& c : p.changes)
+            if (c.name == name && c.kind == "eq" && c.heard == "boxy") return &c;
+        return nullptr;
+    };
+    SECTION ("FIX IT: a wide dip on the carriers, the biggest the deepest, nothing else")
+    {
+        const auto p = makeFixPlan ("boxy", r, chans);
+        const auto* k = boxDip (p, "Keys");
+        const auto* st = boxDip (p, "Strings");
+        REQUIRE (k != nullptr);
+        REQUIRE (st != nullptr);
+        CHECK (k->to <= -1.5);
+        CHECK (k->to >= -3.0);
+        CHECK (k->to <= st->to);
+        CHECK (k->hz >= 490.0);
+        CHECK (k->hz <= 810.0);
+        for (const auto& c : p.changes)
+        {
+            CHECK (c.heard == "boxy");
+            CHECK (c.name != "Lead Vox");
+            CHECK (c.name != "Kick");
+            CHECK (c.name != "808");
+        }
+        // Applied since Analyze Mix listened: done, nothing added on top.
+        auto done = chans;
+        for (auto& c : done)
+        {
+            c.procAtAnalysis = c.proc;
+            c.procAtAnalysisKnown = true;
+            for (const auto& ch : p.changes)
+                if (ch.hash == c.hash)
+                    for (const auto& [id, v] : ch.proc) c.proc[static_cast<std::size_t> (id)] = v;
+        }
+        CHECK (makeFixPlan ("boxy", r, done).changes.empty());
+    }
+    SECTION ("Auto Mix and Polish make the same dips")
+    {
+        CHECK (boxDip (makePlan (Tool::autoMix, r, chans), "Keys") != nullptr);
+        CHECK (boxDip (makePlan (Tool::polish, r, chans), "Keys") != nullptr);
+    }
+    SECTION ("a mix that fits isn't called boxy")
+    {
+        const auto fits = listen ([] (int) { return std::vector<TrackSample> { sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance),
+                                                                               sample ("Hats", hatsFrame()), sample ("Lead Vox", vocalFrame()) }; }).evaluate ({});
+        CHECK (find (fits, "boxy") == nullptr);
+        CHECK (fits.boxyDb == 0.0);
+    }
+    SECTION ("boxy mostly from the vocal: said, and left to Voxology")
+    {
+        const auto boxyVox = shaped ([] (int b) { return std::max (bump (b, 19, 4.0, -14.0), bump (b, 15, 1.5, -11.0)); }, 10.0, 0.02);
+        auto vt = [&] (int) { return std::vector<TrackSample> { sample ("Kick", kickFrame()), sample ("808", bassFrame(), k808AtBalance), sample ("Hats", hatsFrame()),
+                                                                 sample ("Lead Vox", boxyVox) }; };
+        const auto rv = listen (vt).evaluate ({});
+        const auto* sv = find (rv, "boxy");
+        REQUIRE (sv != nullptr);
+        CHECK (rv.boxyVocalShare >= 0.5);
+        CHECK (sv->text.find ("Most of it is the vocal") != std::string::npos);
+        auto vc = channelsOf (vt (0));
+        for (auto& c : vc) { c.hasProc = true; c.proc = mixology::proc::defaults(); c.channels = 2; }
+        const auto p = makeFixPlan ("boxy", rv, vc);
+        CHECK (boxDip (p, "Lead Vox") == nullptr);
+        REQUIRE_FALSE (p.notes.empty());
+        CHECK (p.notes.front().find ("Voxology's Tone EQ") != std::string::npos);
+    }
+}
+
 TEST_CASE ("Analyze Mix: an 808 loud against a quiet kick, with the mix's low end just right, raises the kick", "[analysis][punch][fixit]")
 {
     // v0.49: when the whole mix's low end is where released songs have it, the 808 isn't too loud: the kick is too quiet.

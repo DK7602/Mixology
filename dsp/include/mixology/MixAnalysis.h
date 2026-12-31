@@ -216,6 +216,13 @@ namespace mixology::mix
         std::vector<std::uint32_t> kitHashes;
         bool kitMeasured = false;
         double kitVsMixDb = 0.0, kitAimDb = 0.0;
+        /** v0.56: a boxy mix: its 500 - 800 Hz over the style's (dB, the bands' average; 0 when it fits), the band
+            it is worst at, the tracks an EQ dip there suits that carry the most of it (not the kick, the 808 / bass,
+            effect returns or vocals: a vocal's body lives there), most first, and the vocals' share of the range. */
+        double boxyDb = 0.0;
+        int boxyBand = 15;
+        std::vector<std::uint32_t> boxyHashes;
+        double boxyVocalShare = 0.0;
         std::vector<double> mixBands;     // average mix spectrum (dB), and the style's target, both
         std::vector<double> targetBands;  // normalised to the same overall level
         double mixLoudness = -120.0, mixPeak = -120.0, mixCorrelation = 1.0, mixBalance = 0.0;

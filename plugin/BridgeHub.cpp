@@ -157,7 +157,7 @@ namespace
             return "balance";
         if (id == "vocal-pocket") return "pocket";
         if (id == "mud" || id == "highpass") return "clean";
-        if (id == "harsh" || id == "low-wide") return "polish";
+        if (id == "harsh" || id == "low-wide" || id == "boxy") return "polish";
         return "";
     }
 

@@ -3,7 +3,7 @@
 Mixology is part of **Sonicology**: Voxology (vocals), Mixology (the mix) and Masterology (mastering), made to work
 together. In your DAW's plug-in list all three are under Sonicology.
 
-Manual for version 0.55.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
+Manual for version 0.56.0 (the interface, live meters, the faders in Cubase, FL Studio, Ableton Live, Logic Pro and Cakewalk, Mixology Link, Analyze Mix, the smart
 tools: Auto Mix, Polish, Balance, Clean Up, Vocal Pocket, Stereo Architect, Reference Match, the processing: EQ,
 Dynamics, Tone and Stereo on any track or on the full mix, Space: reverb, delay and effects on a track or an FX
 channel, ducking under the vocal, the Master page's finishing knobs, the suite link: Mixology sees Voxology
@@ -357,8 +357,10 @@ What it looks at:
   rap, 9 dB in pop and electronic). This low, the kick can't punch and the 808 and the vocal take over. Before 0.50
   only a kick on its own track was judged, so a song with its drums on one loop got no drum advice at all.
 - **Words covered**: instruments as loud as the vocal at 1.6 - 4 kHz (where words are understood).
-- **Tone against your style**: muddy low mids, harsh upper mids, too much or too little low end, dull or very
-  bright top. The low end is also judged in two halves, so one can't hide the other: **deep sub** (40-63 Hz, felt
+- **Tone against your style**: muddy low mids, boxy mids, harsh upper mids, too much or too little low end, dull or very
+  bright top. **Boxy mids** (since 0.56) is 500 - 800 Hz over your style: the cardboard, small-room sound that crowds
+  the vocal. It names the instruments carrying the most of it (never the kick, the 808 / bass or a vocal: a vocal's
+  body lives there; when the vocal carries most of it, it says so and points you to Voxology's Tone EQ). The low end is also judged in two halves, so one can't hide the other: **deep sub** (40-63 Hz, felt
   more than heard: phones and most speakers can't play it, but it still uses up loudness) and **punch** (80-125 Hz,
   the part of the kick and 808 that phones and car speakers play). Released songs differ a lot down there (the 808's
   note moves it), so Mixology only names a half that is clearly outside what songs in your style have: "Lots of deep
@@ -399,6 +401,7 @@ on), or press Analyze Mix. What each one does:
 | Point | What FIX IT does |
 | --- | --- |
 | Muddy low mids, low rumble | Clean Up's cuts for it (the mud cuts, or the low cuts) |
+| Boxy mids | A wide EQ dip (1.5 - 3 dB) where the mix is boxiest (500, 630 or 800 Hz) on the instruments carrying the most of it, the biggest the deepest, in a free EQ band. Polish and Auto Mix make the same dips |
 | Dull or very bright top, harsh, too much or too little low end | The Full Mix's Tone Balance knob, part of the way toward your style |
 | The bass punch is light / boomy | A bell around 100 Hz on the 808 / bass tracks (up for light, down for boomy), in a free EQ band |
 | Lots of deep sub | A low shelf at 50 Hz turned down on the 808 / bass tracks |

@@ -54,6 +54,7 @@ namespace mixology::mix
         constexpr int kLowTo = 9;      // <= 158 Hz
         constexpr int kHpTo = 7;       // <= 100 Hz: what a high-pass on a non-bass track would remove
         constexpr int kMudFrom = 10, kMudTo = 14;      // 200 - 500 Hz
+        constexpr int kBoxFrom = 14, kBoxTo = 16;      // 500 - 800 Hz: boxy, cardboard
         constexpr int kMidFrom = 15, kMidTo = 20;      // 630 Hz - 2 kHz
         constexpr int kPresFrom = 19, kPresTo = 23;    // 1.6 - 4 kHz: where words are understood
         constexpr int kHarshFrom = 21, kHarshTo = 24;  // 2.5 - 5 kHz
@@ -1514,6 +1515,52 @@ namespace mixology::mix
                                  "The mix has " + fmt1 (mud) + " dB more 200 - 500 Hz than " + style.name + " usually does. Too much there sounds boxy and cloudy.",
                                  mud > 4.5 ? "Yes: it clouds everything else." : "Only if the mix sounds boxy or crowded.",
                                  { "The most in that range: " + joinNames (names) + ".", "Dip them 2 - 3 dB around 300 Hz (a wide EQ bell), starting with the ones that aren't bass instruments." }, names });
+            }
+            // v0.56: boxy mids. Every bounce of the user's song had 500 - 800 Hz about 3 dB over West Coast's, and no
+            // check named it (the mud check stops at 500 Hz). An EQ dip suits the instruments carrying it; the kick
+            // and 808 have their own box rules, and a vocal's body lives there (Voxology's Tone EQ shapes it).
+            const double box = deviation (kBoxFrom, kBoxTo);
+            if (box > 2.5)
+            {
+                r.boxyDb = box;
+                for (int b = kBoxFrom; b <= kBoxTo; ++b)
+                    if (r.mixBands[static_cast<std::size_t> (b)] - r.targetBands[static_cast<std::size_t> (b)]
+                        > r.mixBands[static_cast<std::size_t> (r.boxyBand)] - r.targetBands[static_cast<std::size_t> (r.boxyBand)])
+                        r.boxyBand = b;
+                std::vector<std::pair<double, const TrackReport*>> carry;
+                double all = 0.0, voc = 0.0;
+                for (const auto& t : r.tracks)
+                {
+                    if (! counts (t)) continue;
+                    const double e = rangeE (t.bands, kBoxFrom, kBoxTo) * t.activity;
+                    all += e;
+                    if (t.role == Role::vox || t.role == Role::adlibs) voc += e;
+                    else if (t.role != Role::kick && t.role != Role::bass && t.role != Role::fx) carry.push_back ({ e, &t });
+                }
+                r.boxyVocalShare = all > 0.0 ? voc / all : 0.0;
+                std::sort (carry.begin(), carry.end(), [] (auto& a, auto& b) { return a.first > b.first; });
+                const std::size_t slots = box >= 4.0 ? 5 : 3;
+                std::vector<std::string> names;
+                for (const auto& [e, t] : carry)
+                {
+                    if (names.size() >= slots || e < 0.15 * carry.front().first) break;
+                    r.boxyHashes.push_back (t->hash);
+                    names.push_back (t->name);
+                }
+                const bool vocalMost = r.boxyVocalShare >= 0.5;
+                std::vector<std::string> steps;
+                if (! names.empty())
+                    steps.push_back ("Press FIX IT: a wide EQ dip around " + std::string (r.boxyBand <= 14 ? "500" : r.boxyBand == 15 ? "630" : "800") + " Hz on " + joinNames (names)
+                                     + (names.size() == 1 ? " (the track carrying the most of it)." : " (the tracks carrying the most of it)."));
+                if (vocalMost)
+                    steps.push_back ("Most of it is the vocal: a wide dip of 1 - 2 dB around 500 - 600 Hz in Voxology's Tone EQ (or Mixology's EQ page if Voxology isn't on it).");
+                steps.push_back ("Or dip them 2 - 3 dB around 500 - 700 Hz yourself (a wide EQ bell), then listen: the mix should open up, not thin out.");
+                out.push_back ({ "boxy", box > 4.5 ? "warn" : "info", "freq", "Boxy mids (500 - 800 Hz)",
+                                 "The mix has " + fmt1 (box) + " dB more 500 - 800 Hz than " + style.name + " usually does. Too much there sounds boxy, "
+                                     "like cardboard or a small room: it crowds the vocal and makes the whole mix sound smaller."
+                                     + std::string (vocalMost ? " Most of it is the vocal." : ""),
+                                 box > 4.5 ? "Yes: it makes the whole mix sound smaller." : "Only if the mix sounds boxy, honky or small.",
+                                 steps, names });
             }
             if (harsh > 2.5)
             {

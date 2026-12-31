@@ -1838,3 +1838,8 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     Punch: PLR 8.9 / 10.2, lowCrest 8.0 / 8.6, subVsBass 2.5 / 0.8 (808 Harmonics). Told the user: clearer, punchier,
     music back, drums best yet; vocal the most forward (about pro level, ~1 dB over V14); deep sub 2 dB under pro;
     500-800 Hz +3 in every version (boxy) not yet caught by anything.
+  - Round 21 (2026-12-31): "yes add the boxiness check with auto fix". Mixology 0.56.0: Analyze Mix point "boxy"
+    (500 - 800 Hz, bands 14 - 16, > 2.5 dB over the style; the user's bounces were ~+3.0: V14 per band 500 +3.3,
+    630 +3.4, 800 +2.2; B59 +3.6 / +3.4 / +1.9), carriers = instruments only (no kick / bass / fx / vocals), a vocal
+    share note. FIX IT / Polish / Auto Mix / EQ AUTO: eqRules 3b wide bell Q 1.0 at the mix's worst band, -1.5..-3 dB.
+    Tests: "[fixit] a boxy mix (500 - 800 Hz) ..." (293/293 ctest).
