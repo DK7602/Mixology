@@ -1875,3 +1875,15 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     as fitting, v0.55 over-credits the vocal for this project: check the Auto Mix list the user is sending; revert or
     tighten v0.55 (regress on vocal AND instrument Links) if so. Advice: one place sets the vocal level (the mix),
     Stem EQ Vocals near 0 (at most +-2) on new songs.
+  - Round 25 (2026-12-31): Masterology screenshot: Stem EQ Vocals +4.0, Bass +4.0, Other +2.0 (Keep Loudness on); the
+    Auto-Master report says "Vocals try +6.0 dB ... model hears your vocal at -2.3 dB, usually -6.0, so yours sits
+    louder than usual": written when the knob was at +8.5 (8.5 - 2.5 = 6.0, a cut), shown after the user moved it to 4
+    (now reads like a raise). Masterology fix to offer: word it "down to / up to (from X)" and mark it out of date once
+    the knob moves. Mixology History video (10:56 - 11:05): Auto Mix (vocals +2.2, music -2.3), Polish / FIX IT box dips
+    (+ Voxology box cut on 'Vox- Chorus Rap' at 10:58:53, 11:02:33 and 11:05:09: 3 x -2 dB, Voxology caps -5), FIX IT
+    drums-low twice (Drums Verse Groove Grabber Trim +1.5 -> +5.5, faders to +6), then Balance 11:03:14 drums 6.0 -> 1.3
+    and music +2.6, then Auto Mix 11:04:06 music -6 (limited) and vocals +1 (undone; re-run without faders). Two
+    Mixology loops: (1) planBalance doesn't know r.kitAimDb (drums-low floor) and pulls the kit under it; (2) the
+    Voxology box cut repeats once Auto Analyze has heard it (boxCutSince only blocks until the next listen): cap the
+    total per vocal (~3 dB). The Auto Mix vocal move (+7 relative) matches a quiet vocal before the master (Stem EQ
+    lifts it after), so v0.55 doesn't look broken. Offered: fix both loops + the Masterology note.
