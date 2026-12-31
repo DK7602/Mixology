@@ -1843,3 +1843,6 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     630 +3.4, 800 +2.2; B59 +3.6 / +3.4 / +1.9), carriers = instruments only (no kick / bass / fx / vocals), a vocal
     share note. FIX IT / Polish / Auto Mix / EQ AUTO: eqRules 3b wide bell Q 1.0 at the mix's worst band, -1.5..-3 dB.
     Tests: "[fixit] a boxy mix (500 - 800 Hz) ..." (293/293 ctest).
+    - Beta 60 (run 52914950253, Mixology 0.56.0 at 40013e0 + Masterology 0.48.0): Windows installer artifact
+      18308989534 green; CI green on 40013e0. Masterology (macOS) still queued when Windows finished.
+      Waiting on: the user's boxy point / FIX IT / Auto Mix result on Beta 60.
