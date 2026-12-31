@@ -1897,3 +1897,9 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     vocal from the History) + Masterology 0.49.0 (mixologySetsVocal: no vocal stem moves with Mixology right before,
     Vocals offered back to 0; "down to / up to X (from Y)"; report stemAt, stale Stem EQ advice hidden). Claude Docs
     copy updated (rev 194).
+    - Beta 62 (run 53015422513, Mixology 0.58.0 at 48a84ed + Voxology 0.81.0 at 02d93ac + Masterology 0.49.0 at
+      9936580): all jobs green. Windows installer 18350403583, macOS installer 18351699121. CI green on Mixology and
+      Masterology. Told the user: V.2 stays as is (the update is for future songs); on the next run apply Masterology's
+      "Vocals back to 0", then Auto Mix, then Auto-Master. The user asked "is V.2 a pro mix now?": within ~2 dB of the
+      West Coast average on every range, -9.6 LUFS, PLR 8.9; vocal on the tucked side; suggested Match ref + other
+      systems + fresh ears.
