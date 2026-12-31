@@ -1864,3 +1864,14 @@ MANUAL.md, M1_TEST.md, INSTALL.txt).
     (v0.55's slope: if the beat's path from vocal-rest moments is off and the beat swells with the vocal in hooks, the
     leftover grows with the vocal). Idea if confirmed: regress the leftover on the vocal AND the instruments' Links.
     Asked the user for the vocal card / Auto Mix screenshot from this session.
+  - Round 24 (2026-12-31): the user: B61 vocals clear and bass good in a Jeep (Bluetooth and aux). Also: Masterology's
+    Stem EQ Vocals was at +8.5 dB (they turned it to +6). Stem EQ is -12..+12 dB on what StemNet hears as vocal;
+    Auto-Master only suggests (current + up to 3 dB, measured on renderStemEq (input, s.stem): no stacking bug), so it
+    was pressed up over several sessions. IMPORTANT: my bounce / video measurements are after Masterology, Mixology hears
+    before it. Round 19's "Mixology misread the vocal by 9 dB" was confounded: with +8.5 on the vocal stem, the
+    post-master -2.9 against the rest is about -10 before the master, close to Mixology's -12 then. So the old reading
+    may have been right and the clash was two plug-ins lifting the same vocal (Auto Mix's -6 dB on the band + Stem EQ
+    +8.5). B61 (stem +6, if set before the bounce): ~ -12 against the rest before the master. If v0.55 now reads that
+    as fitting, v0.55 over-credits the vocal for this project: check the Auto Mix list the user is sending; revert or
+    tighten v0.55 (regress on vocal AND instrument Links) if so. Advice: one place sets the vocal level (the mix),
+    Stem EQ Vocals near 0 (at most +-2) on new songs.
